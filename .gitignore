@@ -1,0 +1,45 @@
+# macOS and editor files
+.DS_Store
+.idea/
+.vscode/*.local.json
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+client_secret*.json
+application_default_credentials.json
+*-service-account.json
+serviceAccountKey.json
+firebase-debug.log
+firebase-debug.*.log
+*.log
+
+# Firebase client configuration is generated for the approved mobile apps and
+# may be tracked. Private server credentials remain excluded above.
+
+# Node.js
+services/api/node_modules/
+services/api/dist/
+services/api/coverage/
+services/api/.eslintcache
+
+# Flutter/Dart
+apps/mobile/.dart_tool/
+apps/mobile/.packages
+apps/mobile/build/
+apps/mobile/coverage/
+apps/mobile/.flutter-plugins
+apps/mobile/.flutter-plugins-dependencies
+apps/mobile/android/.gradle/
+apps/mobile/android/app/.cxx/
+apps/mobile/ios/Flutter/ephemeral/
+apps/mobile/ios/Pods/
+apps/mobile/ios/.symlinks/
+apps/mobile/ios/Runner.xcworkspace/xcuserdata/
+apps/mobile/ios/Runner.xcodeproj/xcuserdata/

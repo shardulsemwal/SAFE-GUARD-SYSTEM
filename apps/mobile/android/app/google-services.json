@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "922378808424",
+    "firebase_url": "https://safeguard-f0806-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "safeguard-f0806",
+    "storage_bucket": "safeguard-f0806.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:922378808424:android:0bd754fb2d5cbf84225fdd",
+        "android_client_info": {
+          "package_name": "com.shardulsemwal.safeguard"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "922378808424-ajc4mpd75odr8iov3vd19alho9tjqcl6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyASNM1rvSJvSvZggpyTJivai4qrno-nqxA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "922378808424-ajc4mpd75odr8iov3vd19alho9tjqcl6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

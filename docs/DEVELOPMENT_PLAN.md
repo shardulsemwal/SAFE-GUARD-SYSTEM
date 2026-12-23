@@ -1,0 +1,102 @@
+# SafeGuard development plan
+
+## 1. Delivery principle
+
+Build and demonstrate a reliable manual-SOS-to-email workflow before adding accident detection or conditional channels. Every phase has a safety/approval gate. No phase authorizes creating Firebase resources, changing billing, configuring an SMTP account, enabling providers, installing dependencies, or initializing a project without the owner's separate instruction.
+
+The plan preserves the PRD. Where it narrows optional P0 behavior—local backend only, app-only guardian tracking, and no email tracking links—it records a proposed implementation decision awaiting owner confirmation.
+
+## 2. Phase roadmap
+
+| Phase | Scope | Exit evidence | Owner approval needed |
+|---|---|---|---|
+| 0. Documentation and decisions | Approve architecture, API, schema, team ownership and test posture | This documentation reviewed; no code/project files created | Package IDs, Firebase details, retention, SMTP, hosting, privacy decisions |
+| 1. Repository foundation | Initialize approved Flutter/Node workspaces; lint, format, CI, environment templates, emulator test harness | Clean local lint/test skeleton, no real secrets/services | Explicit permission to initialize/install dependencies |
+| 2. Identity and consent | Email/password auth, profiles, contacts, invitation/consent model | Auth and authorization tests, no phone OTP | Firebase Auth/provider configuration approval |
+| 3. Manual SOS vertical slice | Encrypted local queue, idempotent alert API, incident state, mock outbox adapters | Emulator API tests prove one event across retries | Firestore rules/index deployment approval, if needed |
+| 4. Email channel | Nodemailer adapter, Gmail SMTP configuration, templates, test-recipient allowlist, worker retry | Controlled physical iPhone-to-approved-test-email proof | Gmail sender/app-password/credential approval |
+| 5. Guardian experience | In-app alert listeners, access grants, acknowledgement, timer, location freshness | Owner/guardian authorization and revocation tests | Consent wording and history/retention decisions |
+| 6. Android FCM | Registration compatibility spike, Android FCM, generic notification previews | Physical Android test plus invalid-registration behavior | Existing Firebase FCM/app configuration approval |
+| 7. Detection and verification | Foreground sensors, replay fixtures, safe simulation, configurable countdown | Cancellation and duplicate prevention tests; no dangerous testing | Final prototype default/UX review |
+| 8. Offline and resilience | Queue recovery, delayed resolution, retry, permission/network failure states | Restart/airplane-mode/failure test matrix | Retry/reminder policy approval |
+| 9. Hardening and MVP review | Security, privacy, performance/battery observations, documentation, demo rehearsal | PRD acceptance evidence and known limitations | Release/public-use decision |
+
+P1 work—phone OTP, APNs/iOS remote push, automatic Android SMS, gateway SMS, supported background experiments, and ML—starts only after P0 passes review and each relevant cost/policy/permission gate is approved.
+
+## 3. P0 workstream ownership
+
+The four team members should agree named owners before Phase 1. Suggested workstreams:
+
+| Workstream | Core accountability | Cross-review responsibility |
+|---|---|---|
+| Mobile | Flutter UI, Riverpod, GoRouter, Dio, local queue, physical iOS testing | Auth, accessibility, recovery UX |
+| Backend | Express/TypeScript, APIs, idempotency, outbox, Nodemailer adapter | API security and worker tests |
+| Firebase | Auth integration, Firestore schema/rules/indexes, Android FCM, emulator tests | Access-control review and configuration records |
+| Sensors/reliability | Motion/location adapters, verification flow, queue recovery, device matrix | Safe simulation fixtures and battery/permission tests |
+
+Every member reviews documentation, joins integration testing, and helps maintain the demo evidence. Authorization, Firestore-rule, notification, and secret/configuration changes require two reviewers.
+
+## 4. Testing strategy
+
+| Layer | Tools/approach | Required cases |
+|---|---|---|
+| Flutter unit/widget | Flutter test, fake repositories/adapters | state transitions, countdown, timer persistence, accessible SOS/Stop, stale/missing location |
+| Flutter integration | Device/simulator where appropriate; fake sensors/transports | auth/session, manual SOS queue, restart recovery, guardian screens |
+| Backend unit/API | TypeScript test runner, Supertest, fake SMTP/FCM | validation, token principal mapping, idempotency, transitions, outbox leases/retries |
+| Firestore rules | Firebase Emulator Suite | cross-account denial, revoked guardian denial, client-write denial, least privilege |
+| End-to-end | Existing Firebase project only when owner permits; approved test accounts/recipients | iPhone-to-email; Android FCM later; no real contacts |
+| Physical device | iPhone 13 plus a physical Android for Android-specific requirements | foreground/background/locked/force-stopped limitations, GPS/permissions, connectivity/battery states |
+| Detection | Replayed sensor fixtures and safe controlled movement | false-trigger cancellation, duplicate suppression; never deliberate crashes |
+
+Record each test as `mock`, `emulator`, `local device`, or `real approved provider`. A passing mocked test must never be described as verified email/push delivery.
+
+## 5. Git collaboration
+
+- Protect `main`; require passing checks and peer approval before squash merge.
+- Use short branches: `docs/*`, `feat/mobile-*`, `feat/backend-*`, `feat/firebase-*`, `feat/sensors-*`, `fix/*`.
+- Use Conventional Commits, focused pull requests, and clear PR descriptions including PRD requirement/acceptance criterion coverage.
+- Rebase or merge the current protected branch before integration; resolve conflicts with the original author where practical.
+- Add CI only after initialization: format, static analysis, unit/API tests, Firestore Emulator rules tests, secret scan, dependency audit.
+- Keep `main` demoable. Feature flags must default conditional capabilities to off.
+
+## 6. Configuration plan
+
+| Item | Phase | Status |
+|---|---|---|
+| Firebase project ID, Firestore region, Firebase app registrations | 1–2 | Confirmed: `safeguard-f0806`, native Firestore `(default)`, `asia-south1`; Android/iOS apps registered |
+| Android package ID, iOS bundle ID, minimum OS versions | 1 | IDs confirmed: `com.shardulsemwal.safeguard`; minimum OS versions pending |
+| Email/password Firebase Auth availability | 2 | Enabled and confirmed by owner; feature implementation deferred |
+| Firebase Emulator Suite | 1 | Local tooling only; no cloud change |
+| Gmail SMTP sender, verified account, app password, test-recipient allowlist | 4 | Pending owner approval; never commit credentials |
+| Android FCM configuration and registration compatibility | 6 | Pending owner approval and compatibility verification |
+| APNs/iOS remote push | P1 | Disabled |
+| Phone OTP and SMS-region policy | P1 | Disabled |
+| Android automatic SMS/server SMS | P1 | Disabled |
+| Public hosting, HTTPS, domain, secrets/runtime identity | After P0 | Pending owner approval |
+
+Use committed `.env.example` templates only after Phase 1. Real backend settings stay in an approved local secret store. Mobile build settings may contain only non-secret configuration; no server credential belongs in the app.
+
+## 7. Definition of done for P0
+
+P0 is complete only when the PRD acceptance criteria applicable to approved scope are evidenced, including:
+
+1. Email/password identity and session restoration work.
+2. Contact consent and guardian access/revocation are enforced.
+3. Manual SOS creates one event under retries and works without location.
+4. Foreground simulated detection shows verification and cancellation; countdown remains configurable.
+5. A confirmed online SOS from the physical iPhone sends a real email to an approved test recipient through the local backend, without APNs or a mail composer.
+6. Guardian in-app view distinguishes active/resolved state, location freshness, provider outcome, and acknowledgment.
+7. Offline queue/restart/reconciliation avoids duplicate incidents and stale active alerts.
+8. Firebase rules/API ownership negative tests pass; no private credential is in the repository or mobile app.
+9. Platform limitations, failures, and unverified claims are documented in the demo material.
+
+## 8. Pending owner decisions
+
+- Final cancellation countdown and UI after usability review.
+- Gmail SMTP account, sender, credential custody and quota monitoring.
+- Contact/email verification and invitation delivery method.
+- Firestore region, retention/deletion policy, privacy language and deployment geography.
+- Package IDs, minimum Android/iOS versions and test-device availability.
+- Local backend network exposure for device testing, then production host/TLS/operations.
+- Emergency-call locale/number policy, reminder timing and maximum retries.
+- Named workstream owners and approval/release process.

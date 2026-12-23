@@ -1,0 +1,162 @@
+# SafeGuard architecture
+
+## 1. Purpose and approved P0 boundary
+
+SafeGuard is an academic emergency-communication prototype. This architecture implements the P0 workflow in the PRD: email/password authentication, consented contacts, manual SOS, foreground-only sensor-assisted verification, active-event location sharing where execution permits, automatic backend email, Android FCM, authenticated in-app alerts, guardian acknowledgment, elapsed time, resolution, and durable recovery.
+
+The first end-to-end acceptance path is deliberately narrow:
+
+```text
+manual SOS on authenticated iPhone or Android
+  -> encrypted local SOS record
+  -> idempotent backend request
+  -> Firestore incident + notification jobs
+  -> Gmail SMTP test email to a consented recipient
+  -> authenticated guardian in-app update
+  -> acknowledgment, location update, or resolution
+```
+
+P0 does not advertise email tracking/acknowledgment links, native iOS remote push, phone OTP, automatic SMS, server-side SMS, background accident monitoring, ML classification, hospital workflows, community assistance, heatmaps, emergency dispatch, or guaranteed delivery/detection.
+
+## 2. Architectural decisions
+
+| Decision | Choice | Rationale |
+|---|---|---|
+| Delivery shape | Modular monolith | Appropriate for a four-person team; preserves clean module and transport boundaries without microservice operational cost. |
+| Mobile | Flutter/Dart | One codebase for iOS and Android; physical iPhone testing is available. |
+| Mobile state/navigation/network | Riverpod, GoRouter, Dio | Testable state, explicit navigation, and an interceptable HTTP client. |
+| Backend | Node.js, Express.js, TypeScript | Matches the PRD and supports a small REST API plus worker process. |
+| Identity | Firebase Auth email/password | Approved P0 provider; backend verifies Firebase ID tokens. |
+| Operational data | Cloud Firestore | Existing owner Firebase project; supports authorized live listeners. |
+| Mutation authority | Backend APIs | Prevents clients writing unauthorized incidents, grants, notification outcomes, or acknowledgments. |
+| Local recovery | Encrypted SOS queue + key in OS secure storage | Persists emergency intent before network activity without storing secrets in plain text. |
+| Notification processing | Firestore persistent outbox + worker leases | Survives request failures and permits independent, idempotent transport attempts. |
+| Email transport | Nodemailer + Gmail SMTP, proposed only | Suitable for controlled prototype testing after the owner configures a verified sender and credentials. |
+| Push | Android FCM only in P0 | iOS native push remains disabled until APNs/member setup is approved and verified. |
+
+## 3. System context
+
+```text
+                 +-----------------------+
+                 | Firebase Auth          |
+                 | email/password (P0)    |
+                 +-----------+-----------+
+                             |
++----------------+     Firebase ID token      +------------------------+
+| Flutter app    | -------------------------> | Express API             |
+| Protection     |                            | auth / validation /     |
+| Guardian       | <---- authorized reads --- | authorization           |
++---+------------+                            +-----+------------------+
+    |                                               |
+    | encrypted local queue                          | transaction
+    v                                               v
++----------------+                            +------------------------+
+| Secure local   |                            | Cloud Firestore         |
+| SOS persistence|                            | incidents / grants /    |
++----------------+                            | locations / outbox      |
+                                                +-----+------------------+
+                                                      |
+                                             worker lease + retry
+                                                      v
+                   +------------------------+---------+------------------+
+                   |                        |                            |
+                   v                        v                            v
+             Gmail SMTP (P0)          Android FCM (P0)          iOS APNs (P1,
+             consented email          eligible guardians         disabled)
+```
+
+The backend initially runs only on the owner's Mac for a controlled demonstration. It must be reachable from the device on an approved development network and use a development-only base URL. A public or remote environment requires separate owner approval for hosting, TLS, DNS, secret management, monitoring, and abuse controls.
+
+## 4. Mobile architecture
+
+`apps/mobile/lib` will use feature-first modules with a narrow platform boundary:
+
+- `app/`: bootstrap, router, theme, environment and feature flags.
+- `core/`: errors, time, HTTP, authentication session, secure storage, analytics-safe logging, shared widgets.
+- `features/auth`, `contacts`, `sos`, `monitoring`, `guardian`, and `profile`: presentation, Riverpod providers, application services, models, and repositories.
+- `platform/`: motion, location, permissions, local notifications, call/SMS composer, and push-registration adapters.
+
+The SOS application service owns the client state machine:
+
+```text
+idle -> verificationPending -> cancelled
+                         \-> queuedSOS -> submitting -> serverAccepted -> active -> resolved
+```
+
+Manual SOS skips `verificationPending`. The app writes `queuedSOS` locally before making the API request. It reuses the same idempotency key after app restart or connectivity recovery. An active event is never silently duplicated by sensor retriggers.
+
+The monitoring adapter is foreground-only. It normalizes sensor timestamps and units, handles missing sensors/GPS, and emits a potential event to a verification UI; it does not assert that a crash occurred. The five-second countdown is a remotely/configurably represented prototype default and remains subject to validation.
+
+## 5. Backend modules and control flow
+
+The future `services/api` codebase will contain separate modules for:
+
+- `auth`: Firebase ID-token verification and principal extraction.
+- `alerts`: idempotent creation, authorized reads, transition validation, resolution.
+- `contacts` and `invitations`: ownership, consent and guardian invitations.
+- `locations`: active-event location ingestion and freshness metadata.
+- `devices`: Android push registration abstraction and revocation.
+- `notifications`: template construction, outbox scheduling, deduplication, retry policy, and provider outcomes.
+- `workers`: lease/claim loop and transport execution; it must be independently runnable from the HTTP process.
+- `transports`: `EmailTransport`, `PushTransport`, and future `SmsTransport` interfaces, with mock implementations for tests.
+
+`POST /api/v1/alerts` performs a Firestore transaction that finds or creates an idempotency record, writes an incident, writes an initial location when supplied, creates guardian access records, and enqueues one deduplicated notification job per eligible contact/channel. The request returns a server state; it does not wait for SMTP or FCM delivery.
+
+The worker claims an outbox job by an expiring lease. It sends one channel attempt, records provider acceptance/failure, invalidates unusable registrations where appropriate, and schedules bounded exponential backoff with jitter for retryable failures. A second worker cannot claim a valid lease. Provider acceptance, confirmed delivery evidence, and guardian acknowledgment remain distinct values.
+
+## 6. Multi-channel communication policy
+
+| Channel | P0 state | Content | Privacy and failure behavior |
+|---|---|---|---|
+| Email | Enabled after owner SMTP approval | Plain-text and HTML possible-emergency wording, incident time, location availability/age, safe next steps | Send only to consented recipients; no tracking links; independently retry eligible transient failures. |
+| Android FCM | Enabled after API compatibility/configuration verification | Generic alert preview; no exact location or medical claims | Token/registration is server-only; invalid registration cannot block email. |
+| In-app Firestore | Enabled while authenticated app is active | Authorized incident summary, status, latest location metadata | Not an iOS background-push substitute. |
+| iOS remote push | Disabled | N/A | P1 only after approved Apple membership/APNs/Firebase configuration and physical-device tests. |
+| User-confirmed SMS composer | Deferred | Minimal, user-reviewed message | May be evaluated later; never represented as automatic iOS SMS. |
+| Automatic SMS/gateway SMS | Disabled | N/A | Requires separate policy, carrier, cost, registration and owner approval. |
+
+An email-only recipient receives an email alert but cannot obtain live tracking or acknowledge until they authenticate in SafeGuard and have an active event grant. This is an intentional P0 scope decision consistent with the PRD's requirement not to advertise dead or insecure links.
+
+## 7. Security and privacy boundaries
+
+- Firebase Auth proves identity; it does not grant access by itself. Every API checks the authenticated principal against resource ownership or a current incident access grant.
+- Firestore rules permit client reads only of the caller's own profile/contact data and incident data for which an access document exists. Clients do not directly create or mutate incidents, locations, jobs, acknowledgments, grants, or push registrations.
+- Firebase Admin SDK bypasses Firestore rules. Backend modules must repeat authorization and validation checks.
+- IDs are opaque. Owner IDs, roles, incident owner fields, provider outcomes, and notification destinations are never trusted from the client.
+- Exact coordinates are not placed in FCM previews or operational logs. Email location disclosure requires consent; map provider choice is pending owner approval.
+- The local queue stores encrypted payloads; its encryption key is held in Keychain/Keystore-backed secure storage. The queue is not a durable guarantee if OS storage is erased.
+- Secrets are provided to the backend process through an approved local secret mechanism, never Dart defines, source code, Firestore, or Git.
+
+## 8. Feature flags and configuration
+
+### Verified Firebase development configuration
+
+Registration stores the display name in Firebase Auth. After email verification the mobile app calls the server's idempotent profile endpoint; the server validates the Firebase ID token and derives the UID before creating `users/{uid}`. Firebase Admin uses Application Default Credentials; creating or configuring local credentials requires separate owner approval. The server binds loopback by default and mobile profile requests require HTTPS. Firestore rules remain undeployed.
+
+The owner-approved Firebase project is `safeguard-f0806`. Its `(default)` database is native Cloud Firestore in `asia-south1` (Mumbai). Email/Password Authentication is enabled. The registered mobile apps are Android and iOS `com.shardulsemwal.safeguard`.
+
+`apps/mobile/lib/firebase_options.dart`, `android/app/google-services.json`, and `ios/Runner/GoogleService-Info.plist` are Firebase client configuration generated by FlutterFire. They are not private server credentials and may be versioned under the repository's approved client-configuration policy. Service-account JSON, SMTP credentials, APNs keys, and all server secrets remain excluded from Git and mobile builds.
+
+P0 flags default to:
+
+```text
+ENABLE_PHONE_OTP=false
+ENABLE_IOS_REMOTE_PUSH=false
+ENABLE_AUTO_ANDROID_SMS=false
+ENABLE_GATEWAY_SMS=false
+ENABLE_BACKGROUND_MONITORING=false
+ENABLE_ML_SEVERITY=false
+ENABLE_GUARDIAN_WEB_LINKS=false
+```
+
+The mobile build may receive non-secret settings such as `APP_ENV`, `API_BASE_URL`, and feature flags through approved build configuration. The server needs `FIREBASE_PROJECT_ID`, an approved server credential reference or workload identity, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `ALLOWED_ORIGINS`, and worker retry settings. Values and credentials are pending owner approval and must not be committed.
+
+## 9. Deviations and pending approval
+
+No PRD requirement is changed by this document. The following implementation choices narrow optional P0 scope and require owner confirmation before implementation:
+
+1. P0 emails have no tracking/acknowledgment links; authenticated app guardians provide those functions.
+2. The backend is local-Mac-only for controlled development, not a deployable public service.
+3. Gmail SMTP is only a proposed prototype transport and requires owner-configured credentials/test recipients.
+4. Android FCM storage/registration fields will be finalized only after current Flutter/Firebase Admin API compatibility is verified.
+5. Retention/deletion, privacy wording, map provider, emergency-call locale, minimum OS versions, deployment host and production TLS remain pending owner approval.

@@ -1,0 +1,88 @@
+rules_version = '2';
+
+// Local-only P0 proposal. Do not deploy without explicit owner approval.
+// The backend is the authoritative writer for operational data; clients read
+// only their own data or data covered by a current event-scoped access grant.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isIncidentOwner(incidentId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/incidents/$(incidentId)).data.ownerUid
+          == request.auth.uid;
+    }
+
+    function hasActiveIncidentAccess(incidentId) {
+      return signedIn()
+        && exists(
+          /databases/$(database)/documents/incidents/$(incidentId)/access/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/incidents/$(incidentId)/access/$(request.auth.uid)
+        ).data.status == 'active';
+    }
+
+    // Profiles and contacts are readable only by their owner. P0 mutations
+    // remain API-only until approved, validated client-write rules exist.
+    match /users/{userId} {
+      allow read: if isSelf(userId);
+      allow write: if false;
+
+      match /contacts/{contactId} {
+        allow read: if isSelf(userId);
+        allow write: if false;
+      }
+    }
+
+    // Invitations contain hashes and recipient metadata; they are API-only.
+    match /guardianInvitations/{invitationId} {
+      allow read, write: if false;
+    }
+
+    match /incidents/{incidentId} {
+      allow read: if isIncidentOwner(incidentId) || hasActiveIncidentAccess(incidentId);
+      allow write: if false;
+
+      match /locations/{locationId} {
+        allow read: if isIncidentOwner(incidentId) || hasActiveIncidentAccess(incidentId);
+        allow write: if false;
+      }
+
+      match /access/{guardianUid} {
+        allow read: if isIncidentOwner(incidentId)
+          || (signedIn()
+            && request.auth.uid == guardianUid
+            && resource.data.status == 'active');
+        allow write: if false;
+      }
+
+      match /acknowledgments/{guardianUid} {
+        allow read: if isIncidentOwner(incidentId)
+          || (signedIn()
+            && request.auth.uid == guardianUid
+            && hasActiveIncidentAccess(incidentId));
+        allow write: if false;
+      }
+    }
+
+    // Internal operational records are server-only.
+    match /notificationJobs/{jobId} {
+      allow read, write: if false;
+    }
+
+    match /pushRegistrations/{registrationId} {
+      allow read, write: if false;
+    }
+
+    match /idempotency/{keyId} {
+      allow read, write: if false;
+    }
+  }
+}
