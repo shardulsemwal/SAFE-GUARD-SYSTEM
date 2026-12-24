@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/presentation/auth_screens.dart';
@@ -58,7 +59,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   final phone = TextEditingController();
   final form = GlobalKey<FormState>();
   bool busy = true;
+  bool saving = false;
   String? error;
+  String? success;
   Map<String, dynamic>? profile;
   @override
   void initState() {
@@ -77,6 +80,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     setState(() {
       busy = true;
       error = null;
+      success = null;
     });
     try {
       final result = await ref.read(profileApiProvider).request('POST', {});
@@ -101,25 +105,60 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   Future<void> save() async {
     if (busy || !form.currentState!.validate()) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final digits = phone.text.replaceAll(RegExp(r'[\s-]'), '');
+    final requestedPhone = digits.isEmpty ? null : '+91$digits';
+    if (requestedPhone == profile?['phoneE164']) {
+      final message = requestedPhone == null
+          ? 'No phone number has been added yet.'
+          : 'Phone number already saved.';
+      setState(() {
+        error = null;
+        success = message;
+      });
+      showFeedback(message);
+      return;
+    }
     setState(() {
       busy = true;
+      saving = true;
       error = null;
+      success = null;
     });
     try {
-      final digits = phone.text.replaceAll(RegExp(r'[\s-]'), '');
       final result = await ref.read(profileApiProvider).request('PATCH', {
-        'phoneE164': digits.isEmpty ? null : '+91$digits',
+        'phoneE164': requestedPhone,
       });
-      if (mounted) setState(() => profile = result);
+      if (mounted) {
+        setState(() {
+          profile = result;
+          success = digits.isEmpty
+              ? 'Phone number removed from your profile.'
+              : 'Phone number saved. It remains unverified.';
+        });
+        showFeedback(success!);
+      }
     } catch (_) {
       if (mounted) {
         setState(
           () => error = 'Unable to save your profile. Please try again.',
         );
+        showFeedback(error!);
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() {
+          busy = false;
+          saving = false;
+        });
+      }
     }
+  }
+
+  void showFeedback(String message) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -166,6 +205,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   if (profile != null) ...[
                     TextFormField(
                       controller: phone,
+                      enabled: !busy,
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
                         labelText: 'Mobile number',
@@ -173,26 +213,56 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         helperText: 'Phone status: unverified',
                       ),
                       validator: validateIndianPhone,
+                      onChanged: (_) {
+                        if (success != null || error != null) {
+                          setState(() {
+                            success = null;
+                            error = null;
+                          });
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                        }
+                      },
                     ),
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: busy ? null : save,
-                      child: const Text('Save phone number'),
+                      child: saving
+                          ? const Text('Saving…')
+                          : const Text('Save phone number'),
                     ),
                   ],
                   if (busy)
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: Semantics(
+                          label: saving ? 'Saving profile' : 'Loading profile',
+                          child: const CircularProgressIndicator(),
+                        ),
+                      ),
                     ),
+                  if (success != null) ...[
+                    const SizedBox(height: 16),
+                    Semantics(liveRegion: true, child: Text(success!)),
+                  ],
                   if (error != null) ...[
                     const SizedBox(height: 16),
-                    Text(error!),
-                    TextButton(
-                      onPressed: busy ? null : load,
-                      child: const Text('Retry'),
-                    ),
+                    Semantics(liveRegion: true, child: Text(error!)),
+                    if (profile == null)
+                      TextButton(
+                        onPressed: busy ? null : load,
+                        child: const Text('Retry'),
+                      ),
                   ],
+                  const SizedBox(height: 16),
+                  FilledButton.tonal(
+                    onPressed: busy ? null : () => context.go('/welcome'),
+                    child: const Text('Continue'),
+                  ),
+                  TextButton(
+                    onPressed: busy ? null : () => context.go('/welcome'),
+                    child: const Text('Skip for now'),
+                  ),
                 ],
               ),
             ),

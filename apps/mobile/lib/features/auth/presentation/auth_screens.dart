@@ -451,6 +451,11 @@ class DashboardPage extends ConsumerWidget {
                 'Your account is ready. Safety features are coming in a later phase.',
                 textAlign: TextAlign.center,
               ),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () => context.go('/dashboard'),
+                child: const Text('Edit profile'),
+              ),
             ],
           ),
         ),

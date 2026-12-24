@@ -39,6 +39,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/verify', builder: (_, _) => const VerificationPage()),
       GoRoute(path: '/dashboard', builder: (_, _) => const ProfilePage()),
+      GoRoute(path: '/welcome', builder: (_, _) => const DashboardPage()),
     ],
   );
   ref.onDispose(router.dispose);
