@@ -50,7 +50,8 @@ final profileApiProvider = Provider<ProfileApi>(
 );
 
 class ProfilePage extends ConsumerStatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.inShell = false});
+  final bool inShell;
   @override
   ConsumerState<ProfilePage> createState() => _ProfilePageState();
 }
@@ -194,7 +195,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Complete your profile',
+                    widget.inShell
+                        ? 'Your account details'
+                        : 'Complete your profile',
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 12),
@@ -254,15 +257,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         child: const Text('Retry'),
                       ),
                   ],
-                  const SizedBox(height: 16),
-                  FilledButton.tonal(
-                    onPressed: busy ? null : () => context.go('/welcome'),
-                    child: const Text('Continue'),
-                  ),
-                  TextButton(
-                    onPressed: busy ? null : () => context.go('/welcome'),
-                    child: const Text('Skip for now'),
-                  ),
+                  if (widget.inShell) ...[
+                    const SizedBox(height: 24),
+                    const GoogleLinkButton(),
+                  ] else ...[
+                    const SizedBox(height: 16),
+                    FilledButton.tonal(
+                      onPressed: busy ? null : () => context.go('/welcome'),
+                      child: const Text('Continue'),
+                    ),
+                    TextButton(
+                      onPressed: busy ? null : () => context.go('/welcome'),
+                      child: const Text('Skip for now'),
+                    ),
+                  ],
                 ],
               ),
             ),

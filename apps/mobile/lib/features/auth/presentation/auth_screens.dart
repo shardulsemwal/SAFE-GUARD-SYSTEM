@@ -434,68 +434,6 @@ class _VerificationPageState extends ConsumerState<VerificationPage> {
   );
 }
 
-class DashboardPage extends ConsumerWidget {
-  const DashboardPage({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(
-      title: const Text('SafeGuard'),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            try {
-              await ref.read(authRepositoryProvider).logout();
-            } catch (_) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Unable to sign out. Please try again.'),
-                  ),
-                );
-              }
-            }
-          },
-          child: const Text('Sign out'),
-        ),
-      ],
-    ),
-    body: SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.verified_user_outlined,
-                size: 64,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Welcome to SafeGuard',
-                style: Theme.of(context).textTheme.headlineMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Your account is ready. Safety features are coming in a later phase.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: () => context.go('/dashboard'),
-                child: const Text('Edit profile'),
-              ),
-              const GoogleLinkButton(),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 class GoogleLinkButton extends ConsumerStatefulWidget {
   const GoogleLinkButton({super.key});
   @override

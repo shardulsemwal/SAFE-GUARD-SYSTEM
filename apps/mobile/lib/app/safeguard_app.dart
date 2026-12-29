@@ -6,6 +6,7 @@ import '../core/firebase/firebase_initialization_provider.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/auth_screens.dart';
 import '../features/profile/profile_page.dart';
+import '../features/shell/presentation/dashboard_shell.dart';
 import '../features/shell/presentation/firebase_initialization_screens.dart';
 
 String? authRedirect(String path, AuthSession? session) {
@@ -39,7 +40,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/verify', builder: (_, _) => const VerificationPage()),
       GoRoute(path: '/dashboard', builder: (_, _) => const ProfilePage()),
-      GoRoute(path: '/welcome', builder: (_, _) => const DashboardPage()),
+      ShellRoute(
+        builder: (context, state, child) =>
+            DashboardShell(path: state.uri.path, child: child),
+        routes: [
+          GoRoute(path: '/welcome', builder: (_, _) => const DashboardHome()),
+          GoRoute(
+            path: '/contacts',
+            builder: (_, _) => const UnavailableSafetyPage.contacts(),
+          ),
+          GoRoute(
+            path: '/alerts',
+            builder: (_, _) => const UnavailableSafetyPage.alerts(),
+          ),
+          GoRoute(
+            path: '/profile',
+            builder: (_, _) => const ProfilePage(inShell: true),
+          ),
+        ],
+      ),
     ],
   );
   ref.onDispose(router.dispose);
