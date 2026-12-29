@@ -65,6 +65,7 @@ Record each test as `mock`, `emulator`, `local device`, or `real approved provid
 |---|---|---|
 | Firebase project ID, Firestore region, Firebase app registrations | 1–2 | Confirmed: `safeguard-f0806`, native Firestore `(default)`, `asia-south1`; Android/iOS apps registered |
 | Android package ID, iOS bundle ID, minimum OS versions | 1 | IDs confirmed: `com.shardulsemwal.safeguard`; minimum OS versions pending |
+| Android release signing | Before Android release | Blocked: the release build currently uses the debug signing configuration. Owner-approved release signing must replace it before distribution; release signing remains unchanged during Google Sign-In testing. |
 | Email/password Firebase Auth availability | 2 | Enabled and confirmed by owner; feature implementation deferred |
 | Firebase Emulator Suite | 1 | Local tooling only; no cloud change |
 | Gmail SMTP sender, verified account, app password, test-recipient allowlist | 4 | Pending owner approval; never commit credentials |

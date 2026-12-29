@@ -6,6 +6,8 @@
 	<string>922378808424-ff2mbtj5o85hpmsm8krc243a5he8jg84.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
 	<string>com.googleusercontent.apps.922378808424-ff2mbtj5o85hpmsm8krc243a5he8jg84</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>922378808424-ha0rkd1m2s298nt03eeg4sjdopfj9cgn.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyCAVGvu_TXtZa3LQnUAJUODMIM-lAMmbVo</string>
 	<key>GCM_SENDER_ID</key>

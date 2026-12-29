@@ -57,7 +57,6 @@ class DefaultFirebaseOptions {
     databaseURL: 'https://safeguard-f0806-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'safeguard-f0806.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCAVGvu_TXtZa3LQnUAJUODMIM-lAMmbVo',
     appId: '1:922378808424:ios:da9e6b95f825d299225fdd',
@@ -65,6 +64,7 @@ class DefaultFirebaseOptions {
     projectId: 'safeguard-f0806',
     databaseURL: 'https://safeguard-f0806-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'safeguard-f0806.firebasestorage.app',
+    androidClientId: '922378808424-ha0rkd1m2s298nt03eeg4sjdopfj9cgn.apps.googleusercontent.com',
     iosClientId: '922378808424-ff2mbtj5o85hpmsm8krc243a5he8jg84.apps.googleusercontent.com',
     iosBundleId: 'com.shardulsemwal.safeguard',
   );

@@ -83,6 +83,21 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     }
   }
 
+  Future<void> googleSignIn() async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      message = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).signInWithGoogle();
+    } catch (e) {
+      if (mounted) setState(() => message = authError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final register = widget.mode == 'register', reset = widget.mode == 'reset';
@@ -266,6 +281,22 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                         ),
                       ),
                     ),
+                    if (!reset) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : googleSignIn,
+                        icon: Image.asset(
+                          'assets/google_signin_icon.png',
+                          width: 32,
+                          height: 32,
+                          excludeFromSemantics: true,
+                        ),
+                        label: const Text('Continue with Google'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextButton(
                       onPressed: busy
@@ -456,10 +487,72 @@ class DashboardPage extends ConsumerWidget {
                 onPressed: () => context.go('/dashboard'),
                 child: const Text('Edit profile'),
               ),
+              const GoogleLinkButton(),
             ],
           ),
         ),
       ),
     ),
   );
+}
+
+class GoogleLinkButton extends ConsumerStatefulWidget {
+  const GoogleLinkButton({super.key});
+  @override
+  ConsumerState<GoogleLinkButton> createState() => _GoogleLinkButtonState();
+}
+
+class _GoogleLinkButtonState extends ConsumerState<GoogleLinkButton> {
+  bool busy = false;
+
+  Future<void> link() async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Link Google account?'),
+          content: const Text(
+            'Link Google to your current SafeGuard account. Your existing profile stays with this account.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (approved != true || !mounted) return;
+      await ref.read(authRepositoryProvider).linkGoogle();
+      ref.invalidate(authSessionProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Google account linked.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(authError(e))));
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final linked = ref.watch(authSessionProvider).value?.googleLinked ?? false;
+    if (linked) return const Text('Google account linked');
+    return TextButton(
+      onPressed: busy ? null : link,
+      child: Text(busy ? 'Please wait…' : 'Link Google account'),
+    );
+  }
 }

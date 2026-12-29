@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import 'google_credentials.dart';
 
 // Phone verification is intentionally unavailable until OTP integration is approved.
 const bool phoneVerificationEnabled = false;
@@ -55,15 +58,23 @@ final verificationEmailCooldownProvider = Provider<VerificationEmailCooldown>((
 });
 
 class AuthSession {
-  const AuthSession({required this.email, required this.verified, this.name});
+  const AuthSession({
+    required this.email,
+    required this.verified,
+    this.name,
+    this.googleLinked = false,
+  });
   final String email;
   final bool verified;
   final String? name;
+  final bool googleLinked;
 }
 
 abstract class AuthRepository {
   Stream<AuthSession?> sessions();
   Future<void> login(String email, String password);
+  Future<void> signInWithGoogle();
+  Future<void> linkGoogle();
   Future<void> register(String name, String email, String password);
   Future<void> reset(String email);
   Future<void> resend();
@@ -72,21 +83,45 @@ abstract class AuthRepository {
 }
 
 class FirebaseAuthRepository implements AuthRepository {
-  FirebaseAuthRepository(this.auth, this.cooldown);
+  FirebaseAuthRepository(this.auth, this.cooldown, this.google);
   final FirebaseAuth auth;
   final VerificationEmailCooldown cooldown;
+  final GoogleCredentialSource google;
   AuthSession? _session(User? user) => user == null
       ? null
       : AuthSession(
           email: user.email ?? '',
           verified: user.emailVerified,
           name: user.displayName,
+          googleLinked: user.providerData.any(
+            (p) => p.providerId == 'google.com',
+          ),
         );
   @override
   Stream<AuthSession?> sessions() => auth.userChanges().map(_session);
   @override
   Future<void> login(String email, String password) async {
     await auth.signInWithEmailAndPassword(email: email, password: password);
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    if (auth.currentUser != null) throw StateError('Already signed in');
+    final credential = await google.credential();
+    if (auth.currentUser != null) throw StateError('Session changed');
+    await auth.signInWithCredential(credential);
+  }
+
+  @override
+  Future<void> linkGoogle() async {
+    final user = auth.currentUser;
+    if (user == null || !user.emailVerified) {
+      throw StateError('Verified session required');
+    }
+    final credential = await google.credential();
+    if (auth.currentUser?.uid != user.uid) throw StateError('Session changed');
+    await user.linkWithCredential(credential);
+    await user.reload();
   }
 
   @override
@@ -115,13 +150,24 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> logout() => auth.signOut();
+  Future<void> logout() async {
+    await auth.signOut();
+    try {
+      await google.signOut();
+    } catch (_) {
+      // Firebase is signed out even if native Google cleanup fails.
+    }
+  }
 }
 
+final googleCredentialSourceProvider = Provider<GoogleCredentialSource>(
+  (ref) => GoogleSignInCredentialSource(GoogleSignIn.instance),
+);
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => FirebaseAuthRepository(
     FirebaseAuth.instance,
     ref.watch(verificationEmailCooldownProvider),
+    ref.watch(googleCredentialSourceProvider),
   ),
 );
 final authSessionProvider = StreamProvider<AuthSession?>(
@@ -129,6 +175,12 @@ final authSessionProvider = StreamProvider<AuthSession?>(
 );
 
 String authError(Object error) {
+  if (error is GoogleSignInException) {
+    if (error.code == GoogleSignInExceptionCode.canceled) {
+      return 'Google sign-in cancelled.';
+    }
+    return 'Unable to connect to Google. Check your connection and try again.';
+  }
   if (error is FirebaseAuthException) {
     switch (error.code) {
       case 'network-request-failed':
@@ -139,6 +191,10 @@ String authError(Object error) {
         return 'Choose a stronger password.';
       case 'email-already-in-use':
         return 'Unable to create this account. Try signing in or resetting your password.';
+      case 'account-exists-with-different-credential':
+      case 'credential-already-in-use':
+      case 'provider-already-linked':
+        return 'Unable to link this sign-in method. Sign in to the existing account and try again.';
       case 'invalid-credential':
       case 'wrong-password':
       case 'user-not-found':
