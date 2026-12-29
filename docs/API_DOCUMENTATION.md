@@ -171,9 +171,15 @@ Acknowledgment is not evidence of delivery, arrival, rescue, or medical care.
 
 ## 5. Contacts and invitations
 
-### `POST /contacts`, `GET /contacts`, `PATCH /contacts/{contactId}`, `DELETE /contacts/{contactId}`
+### `POST /contacts`, `GET /contacts`, `GET /contacts/{contactId}`, `PATCH /contacts/{contactId}`, `DELETE /contacts/{contactId}`
 
-These endpoints manage only the caller's contact list. `POST`/`PATCH` accept name, relationship, email, optional E.164 phone, channel preferences, and consent fields. The backend validates email format, canonicalizes it, prevents arbitrary relay abuse, and enforces the approved consent workflow.
+These endpoints manage only the caller's contact list. `POST` accepts `name`, `relationship`, `email`, and optional `phoneE164`; `PATCH` accepts a non-empty subset. Unknown, owner, channel, consent, verification, and guardian fields are rejected. Email is trimmed and lowercased; duplicate normalized emails in an owner's list return `409 DUPLICATE_EMAIL`. International phone numbers must have E.164 structure; duplicates are allowed and create/update responses expose `sharedPhone: true` as a warning. This validates syntax only, not reachability. `GET /contacts` supports `pageSize` (1–50; default 30) and a returned `nextPageToken`.
+
+`POST` requires an `Idempotency-Key` UUID v4. The client stores the pending key and payload in OS-backed secure storage before sending and reuses it after interruption. A replay of the same normalized request returns `200` and `replay: true`; a different payload or a deleted target returns `409 IDEMPOTENCY_KEY_REUSED`. New contacts return `201`. Missing/invalid identity returns `401`, unverified callers return `403`, missing or other-owner contacts return `404`, invalid input returns `422`, and service failures return `503`.
+
+Contact endpoints validate and echo an optional `X-Request-Id` response header; if omitted, the backend generates one. The current mobile contact client relies on that fallback rather than sending a request ID.
+
+Contacts start with pending consent, unverified email, disabled channels, no guardian and no location sharing. No verification, invitations or notifications are performed in this phase. Changing email resets these fields. Since access revocation is not implemented yet, contacts with active consent, a guardian or location sharing cannot be deleted or have their email changed (`409 CONTACT_REVOKE_REQUIRED`).
 
 Deleting or revoking a contact removes future notification eligibility and revokes active access. It does not recall already accepted provider messages.
 

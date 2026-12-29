@@ -42,6 +42,12 @@ The user may read their own profile. Privileged roles are not self-selected and 
 
 An eligible P0 email recipient must have `consentStatus=consented`, an enabled email preference, and a usable email state. `guardianUid` is required for in-app tracking/acknowledgment, not for email receipt.
 
+The contact-management phase accepts name, relationship, email and an optional structurally valid international E.164 phone number. Email is trimmed and lowercased; normalized email is unique per owner. Shared phone numbers are allowed and reported as a warning. New records have pending consent, unverified email, disabled channels and no guardian/location grant. Only trusted server workflows may change those states; verification and invitations remain disabled. Editing an email resets those states, and editing or deleting a contact with an existing grant requires a future revocation workflow.
+
+#### Server-only contact indexes
+
+`users/{ownerUid}/contactEmailIndex/{emailHash}` maps a SHA-256 digest of the normalized email to a contact ID. It enforces owner-scoped uniqueness in the same transaction as the contact write. `users/{ownerUid}/contactCreateRequests/{keyHash}` stores the contact ID, request hash and server creation timestamp for owner-scoped idempotent creation. These indexes are denied to all clients. Hashing low-entropy contact values does not make them anonymous. Request records are not automatically expired; their retention policy is pending owner approval. Replaying a deleted contact's key returns a conflict and does not recreate it.
+
 ### `guardianInvitations/{invitationId}`
 
 | Field | Type | Notes |

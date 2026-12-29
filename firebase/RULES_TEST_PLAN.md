@@ -14,3 +14,11 @@ Before deploying `firestore.rules`, run automated tests with the Firebase Emulat
 | User reads backend-only notification and idempotency records | Denied |
 
 The current incident rules should be reviewed and tested against the exact permission fields and resolution semantics before deployment; an active grant alone is not sufficient to demonstrate the approved location-sharing policy. Admin SDK bypasses these rules, so profile API authorization tests are also required.
+
+The contact suite uses synthetic identities and the local-only `demo-safeguard-rules` project. From `services/api`, set `SAFEGUARD_FIREBASE_ACCOUNT` to the explicitly approved Firebase CLI account and run:
+
+```sh
+firebase emulators:exec --account="$SAFEGUARD_FIREBASE_ACCOUNT" --project=demo-safeguard-rules --only=firestore --config=../../firebase.json 'node rules/firestore.rules.mjs && node --import tsx rules/contact_transactions.mjs'
+```
+
+The suite covers owner contact reads, cross-owner and unauthenticated denial, client-write denial, server-only index denial, transaction races, idempotent replays, shared-phone warnings, ownership and revocation safeguards. It does not deploy rules or send notifications.

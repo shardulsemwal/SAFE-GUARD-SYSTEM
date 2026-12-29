@@ -1,7 +1,9 @@
-import { app, mountProfiles } from './app.js';
+import { app, mountContacts, mountProfiles } from './app.js';
 import { profiles, verifyToken } from './modules/profiles/firebase_profile.js';
+import { contactStore } from './modules/contacts/firebase_contacts.js';
 
 mountProfiles(verifyToken, profiles);
+mountContacts(verifyToken, contactStore);
 
 const port = Number.parseInt(process.env.PORT ?? '3000', 10);
 

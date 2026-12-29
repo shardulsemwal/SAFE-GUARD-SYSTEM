@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:safeguard/app/safeguard_app.dart';
 import 'package:safeguard/core/firebase/firebase_initialization_provider.dart';
 import 'package:safeguard/features/auth/data/auth_repository.dart';
+import 'package:safeguard/features/contacts/data/contacts_repository.dart';
 import 'package:safeguard/features/profile/profile_page.dart';
 
 class DashboardProfileApi extends ProfileApi {
@@ -17,6 +18,14 @@ class DashboardProfileApi extends ProfileApi {
     'phoneE164': '+919876543210',
     'phoneVerificationStatus': 'unverified',
   };
+}
+
+class EmptyContacts extends Fake implements ContactsRepository {
+  @override
+  Future<ContactPageResult> list({String? pageToken}) async =>
+      const ContactPageResult([], null);
+  @override
+  Future<bool> hasPending() async => false;
 }
 
 void main() {
@@ -39,6 +48,7 @@ void main() {
             ),
           ),
           profileApiProvider.overrideWithValue(DashboardProfileApi()),
+          contactsRepositoryProvider.overrideWithValue(EmptyContacts()),
         ],
         child: const SafeGuardApp(),
       ),
@@ -77,6 +87,7 @@ void main() {
             ),
           ),
           profileApiProvider.overrideWithValue(DashboardProfileApi()),
+          contactsRepositoryProvider.overrideWithValue(EmptyContacts()),
         ],
         child: const SafeGuardApp(),
       ),
@@ -94,7 +105,7 @@ void main() {
     await tester.tap(find.text('Contacts').last);
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('No contacts can be added or notified'),
+      find.textContaining('Saved contacts cannot receive alerts yet'),
       findsOneWidget,
     );
     await tester.tap(find.text('Alerts').last);

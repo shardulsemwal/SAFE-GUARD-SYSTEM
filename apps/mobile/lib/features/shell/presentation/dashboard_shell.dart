@@ -16,7 +16,7 @@ class DashboardShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selected = _paths.indexOf(path);
+    final selected = path.startsWith('/contacts/') ? 1 : _paths.indexOf(path);
     return Scaffold(
       body: child,
       bottomNavigationBar: NavigationBar(
@@ -172,7 +172,7 @@ class DashboardHome extends ConsumerWidget {
                 _FeatureTile(
                   icon: Icons.people_outline,
                   title: 'Emergency contacts',
-                  subtitle: 'Not available yet',
+                  subtitle: 'Manage saved contacts',
                   onTap: () => context.go('/contacts'),
                 ),
                 const SizedBox(height: 10),
@@ -222,11 +222,6 @@ class _FeatureTile extends StatelessWidget {
 }
 
 class UnavailableSafetyPage extends StatelessWidget {
-  const UnavailableSafetyPage.contacts({super.key})
-    : title = 'Emergency contacts',
-      icon = Icons.people_outline,
-      description =
-          'Contact management is not available yet. No contacts can be added or notified in this version.';
   const UnavailableSafetyPage.alerts({super.key})
     : title = 'Alerts',
       icon = Icons.notifications_none,

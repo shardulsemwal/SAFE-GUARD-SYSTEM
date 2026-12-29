@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/firebase/firebase_initialization_provider.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/auth_screens.dart';
+import '../features/contacts/data/contacts_repository.dart';
+import '../features/contacts/presentation/contacts_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/shell/presentation/dashboard_shell.dart';
 import '../features/shell/presentation/firebase_initialization_screens.dart';
@@ -17,10 +19,15 @@ String? authRedirect(String path, AuthSession? session) {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final session = ref.watch(authSessionProvider).value;
+  final refresh = ValueNotifier<AuthSession?>(
+    ref.read(authSessionProvider).value,
+  );
+  ref.listen(authSessionProvider, (_, next) => refresh.value = next.value);
   final router = GoRouter(
     initialLocation: '/',
-    redirect: (context, state) => authRedirect(state.uri.path, session),
+    refreshListenable: refresh,
+    redirect: (context, state) =>
+        authRedirect(state.uri.path, ref.read(authSessionProvider).value),
     routes: [
       GoRoute(
         path: '/',
@@ -47,7 +54,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/welcome', builder: (_, _) => const DashboardHome()),
           GoRoute(
             path: '/contacts',
-            builder: (_, _) => const UnavailableSafetyPage.contacts(),
+            builder: (_, _) => const ContactsPage(),
+            routes: [
+              GoRoute(path: 'new', builder: (_, _) => const ContactFormPage()),
+              GoRoute(
+                path: ':id/edit',
+                builder: (_, state) => ContactFormPage(
+                  id: state.pathParameters['id'],
+                  initial: state.extra is ContactRecord
+                      ? state.extra as ContactRecord
+                      : null,
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/alerts',
@@ -61,7 +80,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
-  ref.onDispose(router.dispose);
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
   return router;
 });
 
