@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../auth/data/auth_repository.dart';
 import '../../location/location_card.dart';
+import '../../monitoring/monitoring_card.dart';
 
 const _paths = ['/welcome', '/contacts', '/alerts', '/profile'];
 const _ink = Color(0xFF123B38);
@@ -131,7 +132,7 @@ class DashboardHome extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'SOS and accident detection are not available yet. SafeGuard cannot send emergency alerts in this version.',
+                        'SOS and emergency alerts are not available. Experimental monitoring cannot send alerts.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: _muted,
                         ),
@@ -163,6 +164,8 @@ class DashboardHome extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
                 const LocationCard(),
+                const SizedBox(height: 20),
+                const MonitoringCard(),
                 const SizedBox(height: 28),
                 Text(
                   'Your safety network',

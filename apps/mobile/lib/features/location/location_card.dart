@@ -80,7 +80,9 @@ class LocationCard extends ConsumerWidget {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  _message(state.status),
+                  controller.monitoringOwnsGps
+                      ? 'Location is in use by monitoring'
+                      : _message(state.status),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -105,7 +107,9 @@ class LocationCard extends ConsumerWidget {
               ],
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: state.status == LocationViewStatus.checking
+                onPressed:
+                    state.status == LocationViewStatus.checking ||
+                        controller.monitoringOwnsGps
                     ? null
                     : controller.check,
                 icon: state.status == LocationViewStatus.checking

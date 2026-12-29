@@ -140,6 +140,22 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
   final DateTime Function() _now;
   LocationViewState state = const LocationViewState(LocationViewStatus.idle);
   bool _foreground = true, _disposed = false, _busy = false;
+  bool _monitoringOwnsGps = false;
+  bool get monitoringOwnsGps => _monitoringOwnsGps;
+  bool claimForMonitoring() {
+    if (_disposed || _busy || _monitoringOwnsGps || !_foreground) return false;
+    clear();
+    _monitoringOwnsGps = true;
+    notifyListeners();
+    return true;
+  }
+
+  void releaseFromMonitoring() {
+    if (_disposed || !_monitoringOwnsGps) return;
+    _monitoringOwnsGps = false;
+    notifyListeners();
+  }
+
   int _generation = 0;
   _Phase _phase = _Phase.idle;
   Completer<void>? _resumed;
@@ -260,7 +276,7 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> check() async {
-    if (_busy || _disposed || !_foreground) return;
+    if (_busy || _disposed || !_foreground || _monitoringOwnsGps) return;
     final generation = ++_generation;
     _busy = true;
     _phase = _Phase.checking;

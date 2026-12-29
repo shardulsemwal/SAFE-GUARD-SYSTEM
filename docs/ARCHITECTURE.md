@@ -4,7 +4,7 @@
 
 SafeGuard is an academic emergency-communication prototype. This architecture implements the P0 workflow in the PRD: email/password authentication, consented contacts, manual SOS, foreground-only sensor-assisted verification, active-event location sharing where execution permits, automatic backend email, Android FCM, authenticated in-app alerts, guardian acknowledgment, elapsed time, resolution, and durable recovery.
 
-The first end-to-end acceptance path is deliberately narrow:
+The owner approved implementing the foreground detection prototype before manual SOS. Its candidate events are local-only and do not activate the shared SOS engine. The first later end-to-end acceptance path remains:
 
 ```text
 manual SOS on authenticated iPhone or Android
@@ -85,7 +85,7 @@ idle -> verificationPending -> cancelled
 
 Manual SOS skips `verificationPending`. The app writes `queuedSOS` locally before making the API request. It reuses the same idempotency key after app restart or connectivity recovery. An active event is never silently duplicated by sensor retriggers.
 
-The monitoring adapter is foreground-only. It normalizes sensor timestamps and units, handles missing sensors/GPS, and emits a potential event to a verification UI; it does not assert that a crash occurred. The five-second countdown is a remotely/configurably represented prototype default and remains subject to validation.
+The monitoring adapter is foreground-only. The current prototype emits only a local potential-event model and does not invoke verification, SOS or notifications. It uses configurable experimental signal thresholds, timing, filtering and cooldown; they are not validated accident-detection performance. Synthetic replay is isolated from live sensors. Future verification will consume the same candidate model before using the common SOS service. The five-second countdown remains a configurable prototype default subject to validation.
 
 ## 5. Backend modules and control flow
 

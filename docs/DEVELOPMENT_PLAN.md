@@ -2,7 +2,7 @@
 
 ## 1. Delivery principle
 
-Build and demonstrate a reliable manual-SOS-to-email workflow before adding accident detection or conditional channels. Every phase has a safety/approval gate. No phase authorizes creating Firebase resources, changing billing, configuring an SMTP account, enabling providers, installing dependencies, or initializing a project without the owner's separate instruction.
+The owner approved building the foreground detection prototype before the shared SOS engine and manual-SOS-to-email workflow. Prototype detection produces local candidate events only; it neither activates SOS nor sends messages. Every phase retains its safety/approval gate. No phase authorizes creating Firebase resources, changing billing, configuring an SMTP account, enabling providers, installing dependencies, or initializing a project without the owner's separate instruction.
 
 The plan preserves the PRD. Where it narrows optional P0 behavior—local backend only, app-only guardian tracking, and no email tracking links—it records a proposed implementation decision awaiting owner confirmation.
 
@@ -17,7 +17,7 @@ The plan preserves the PRD. Where it narrows optional P0 behavior—local backen
 | 4. Email channel | Nodemailer adapter, Gmail SMTP configuration, templates, test-recipient allowlist, worker retry | Controlled physical iPhone-to-approved-test-email proof | Gmail sender/app-password/credential approval |
 | 5. Guardian experience | In-app alert listeners, access grants, acknowledgement, timer, location freshness | Owner/guardian authorization and revocation tests | Consent wording and history/retention decisions |
 | 6. Android FCM | Registration compatibility spike, Android FCM, generic notification previews | Physical Android test plus invalid-registration behavior | Existing Firebase FCM/app configuration approval |
-| 7. Detection and verification | Foreground sensors, replay fixtures, safe simulation, configurable countdown | Cancellation and duplicate prevention tests; no dangerous testing | Final prototype default/UX review |
+| 7. Detection prototype (before Phase 3) | User-started foreground sensors, GPS speed when available, replay fixtures and safe simulation; no SOS | Sensor, lifecycle, synthetic replay and duplicate suppression tests; no dangerous testing | Owner approved prototype; verification/countdown needs later approval |
 | 8. Offline and resilience | Queue recovery, delayed resolution, retry, permission/network failure states | Restart/airplane-mode/failure test matrix | Retry/reminder policy approval |
 | 9. Hardening and MVP review | Security, privacy, performance/battery observations, documentation, demo rehearsal | PRD acceptance evidence and known limitations | Release/public-use decision |
 
@@ -49,6 +49,8 @@ Every member reviews documentation, joins integration testing, and helps maintai
 | Detection | Replayed sensor fixtures and safe controlled movement | false-trigger cancellation, duplicate suppression; never deliberate crashes |
 
 Record each test as `mock`, `emulator`, `local device`, or `real approved provider`. A passing mocked test must never be described as verified email/push delivery.
+
+Phase 7 evidence: on the physical iPhone 13, the owner confirmed live accelerometer and gyroscope availability, GPS-speed availability, and that monitoring stopped after backgrounding. The owner also confirmed the separately labelled synthetic replay produced a local candidate without sending an alert. Candidate detection was tested with synthetic traces; no real accident was tested, and detection accuracy is not validated.
 
 ## 5. Git collaboration
 

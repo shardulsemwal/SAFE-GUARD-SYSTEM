@@ -17,7 +17,9 @@
 	<key>CFBundleName</key>
 	<string>SafeGuard</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>SafeGuard checks your location only when you choose to check it while using the app.</string>
+	<string>SafeGuard checks location when requested and may use speed during foreground monitoring.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>SafeGuard uses motion sensors only when you start foreground experimental monitoring.</string>
 	<key>GIDClientID</key>
 	<string>922378808424-ff2mbtj5o85hpmsm8krc243a5he8jg84.apps.googleusercontent.com</string>
 	<key>CFBundleURLTypes</key>
