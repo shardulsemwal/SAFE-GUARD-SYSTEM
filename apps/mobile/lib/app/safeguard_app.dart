@@ -10,6 +10,8 @@ import '../features/contacts/presentation/contacts_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/shell/presentation/dashboard_shell.dart';
 import '../features/shell/presentation/firebase_initialization_screens.dart';
+import '../features/verification/verification_controller.dart';
+import '../features/verification/verification_screen.dart';
 
 String? authRedirect(String path, AuthSession? session) {
   final public = path == '/login' || path == '/register' || path == '/reset';
@@ -19,15 +21,27 @@ String? authRedirect(String path, AuthSession? session) {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final verification = ref.watch(verificationControllerProvider);
   final refresh = ValueNotifier<AuthSession?>(
     ref.read(authSessionProvider).value,
   );
   ref.listen(authSessionProvider, (_, next) => refresh.value = next.value);
   final router = GoRouter(
     initialLocation: '/',
-    refreshListenable: refresh,
-    redirect: (context, state) =>
-        authRedirect(state.uri.path, ref.read(authSessionProvider).value),
+    refreshListenable: Listenable.merge([refresh, verification]),
+    redirect: (context, state) {
+      final path = state.uri.path;
+      final session = ref.read(authSessionProvider).value;
+      final auth = authRedirect(path, session);
+      if (auth != null) return auth;
+      if (session != null && session.verified && verification.visible) {
+        return path == '/emergency-verification'
+            ? null
+            : '/emergency-verification';
+      }
+      if (path == '/emergency-verification') return '/welcome';
+      return null;
+    },
     routes: [
       GoRoute(
         path: '/',
@@ -47,9 +61,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/verify', builder: (_, _) => const VerificationPage()),
       GoRoute(path: '/dashboard', builder: (_, _) => const ProfilePage()),
+      GoRoute(
+        path: '/emergency-verification',
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const EmergencyVerificationScreen(),
+        ),
+      ),
       ShellRoute(
-        builder: (context, state, child) =>
-            DashboardShell(path: state.uri.path, child: child),
+        pageBuilder: (context, state, child) => NoTransitionPage(
+          key: state.pageKey,
+          child: DashboardShell(path: state.uri.path, child: child),
+        ),
         routes: [
           GoRoute(path: '/welcome', builder: (_, _) => const DashboardHome()),
           GoRoute(

@@ -17,9 +17,10 @@ The plan preserves the PRD. Where it narrows optional P0 behavior—local backen
 | 4. Email channel | Nodemailer adapter, Gmail SMTP configuration, templates, test-recipient allowlist, worker retry | Controlled physical iPhone-to-approved-test-email proof | Gmail sender/app-password/credential approval |
 | 5. Guardian experience | In-app alert listeners, access grants, acknowledgement, timer, location freshness | Owner/guardian authorization and revocation tests | Consent wording and history/retention decisions |
 | 6. Android FCM | Registration compatibility spike, Android FCM, generic notification previews | Physical Android test plus invalid-registration behavior | Existing Firebase FCM/app configuration approval |
-| 7. Detection prototype (before Phase 3) | User-started foreground sensors, GPS speed when available, replay fixtures and safe simulation; no SOS | Sensor, lifecycle, synthetic replay and duplicate suppression tests; no dangerous testing | Owner approved prototype; verification/countdown needs later approval |
-| 8. Offline and resilience | Queue recovery, delayed resolution, retry, permission/network failure states | Restart/airplane-mode/failure test matrix | Retry/reminder policy approval |
-| 9. Hardening and MVP review | Security, privacy, performance/battery observations, documentation, demo rehearsal | PRD acceptance evidence and known limitations | Release/public-use decision |
+| 7. Detection prototype (before Phase 3) | User-started foreground sensors, GPS speed when available, replay fixtures and safe simulation; no SOS | Sensor, lifecycle, synthetic replay and duplicate suppression tests; no dangerous testing | Owner approved prototype; detection accuracy remains unvalidated |
+| 8. Verification prototype (before Phase 3) | Foreground full-screen verification, configurable countdown, local outcomes and best-effort sound/haptics; no SOS or notification delivery | Boundary, interruption, duplicate, routing and synthetic device tests | Owner approved prototype; deployment countdown and actual SOS integration require later approval |
+| 9. Offline and resilience | Queue recovery, delayed resolution, retry, permission/network failure states | Restart/airplane-mode/failure test matrix | Retry/reminder policy approval |
+| 10. Hardening and MVP review | Security, privacy, performance/battery observations, documentation, demo rehearsal | PRD acceptance evidence and known limitations | Release/public-use decision |
 
 P1 work—phone OTP, APNs/iOS remote push, automatic Android SMS, gateway SMS, supported background experiments, and ML—starts only after P0 passes review and each relevant cost/policy/permission gate is approved.
 
@@ -50,7 +51,9 @@ Every member reviews documentation, joins integration testing, and helps maintai
 
 Record each test as `mock`, `emulator`, `local device`, or `real approved provider`. A passing mocked test must never be described as verified email/push delivery.
 
-Phase 7 evidence: on the physical iPhone 13, the owner confirmed live accelerometer and gyroscope availability, GPS-speed availability, and that monitoring stopped after backgrounding. The owner also confirmed the separately labelled synthetic replay produced a local candidate without sending an alert. Candidate detection was tested with synthetic traces; no real accident was tested, and detection accuracy is not validated.
+Phase 7 evidence: on the physical iPhone 13, the owner confirmed live accelerometer and gyroscope availability, GPS-speed availability, and that monitoring stopped after backgrounding. The owner also confirmed the separately labelled synthetic replay produced a local candidate without sending an alert. Candidate detection was tested with synthetic traces; no real accident was tested, and detection accuracy is not validated. Phase 8 results are local only; interrupted verification and process termination cannot be relied on to activate an SOS.
+
+Phase 8 physical iPhone evidence: the owner confirmed synthetic replay displayed the TEST and no-alert notices; the audible tone and haptics stopped on countdown expiry, both response buttons, and background interruption. The owner confirmed the matching local results and interruption notice. This does not validate detection accuracy or real emergency delivery.
 
 ## 5. Git collaboration
 

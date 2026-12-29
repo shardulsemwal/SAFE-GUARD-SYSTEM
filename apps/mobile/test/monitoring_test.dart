@@ -244,6 +244,14 @@ void main() {
         overrides: [
           locationGatewayProvider.overrideWithValue(gateway),
           motionGatewayProvider.overrideWithValue(motion),
+          monitoringControllerProvider.overrideWith((ref) {
+            final controller = MonitoringController(
+              ref.watch(locationControllerProvider),
+              motion: ref.watch(motionGatewayProvider),
+            );
+            ref.onDispose(controller.dispose);
+            return controller;
+          }),
           authSessionProvider.overrideWith(
             (ref) => Stream.value(
               const AuthSession(email: 'test@example.test', verified: true),

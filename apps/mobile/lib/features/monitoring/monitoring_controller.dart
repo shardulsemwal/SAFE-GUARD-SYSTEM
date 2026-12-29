@@ -9,6 +9,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 
 import '../auth/data/auth_repository.dart';
 import '../location/location_controller.dart';
+import '../verification/verification_controller.dart';
 import 'detection_engine.dart';
 
 enum MonitoringStatus {
@@ -43,11 +44,13 @@ class MonitoringController extends ChangeNotifier with WidgetsBindingObserver {
     this.location, {
     this.config = const DetectionConfig(),
     MotionGateway? motion,
+    this.onCandidate,
   }) : motion = motion ?? PluginMotionGateway() {
     WidgetsBinding.instance.addObserver(this);
   }
   final LocationController location;
   final MotionGateway motion;
+  final void Function(PotentialAccidentEvent)? onCandidate;
   final DetectionConfig config;
   MonitoringStatus status = MonitoringStatus.stopped;
   MonitoringMode? mode;
@@ -109,6 +112,12 @@ class MonitoringController extends ChangeNotifier with WidgetsBindingObserver {
         speedDropObserved: gpsAvailable && engine.speedDropNear(at),
       );
       status = MonitoringStatus.candidate;
+      final candidate = event!;
+      if (onCandidate != null) {
+        onCandidate!(candidate);
+        stop();
+        return;
+      }
     }
     _notify();
   }
@@ -349,6 +358,8 @@ final monitoringControllerProvider = Provider.autoDispose<MonitoringController>(
     final controller = MonitoringController(
       ref.watch(locationControllerProvider),
       motion: ref.watch(motionGatewayProvider),
+      onCandidate: (event) =>
+          ref.read(verificationControllerProvider).begin(event),
     );
     ref.listen(authSessionProvider, (_, next) {
       if (next.hasValue && next.value == null) controller.stop();

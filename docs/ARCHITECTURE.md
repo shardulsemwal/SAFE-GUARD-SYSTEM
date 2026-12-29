@@ -85,7 +85,28 @@ idle -> verificationPending -> cancelled
 
 Manual SOS skips `verificationPending`. The app writes `queuedSOS` locally before making the API request. It reuses the same idempotency key after app restart or connectivity recovery. An active event is never silently duplicated by sensor retriggers.
 
-The monitoring adapter is foreground-only. The current prototype emits only a local potential-event model and does not invoke verification, SOS or notifications. It uses configurable experimental signal thresholds, timing, filtering and cooldown; they are not validated accident-detection performance. Synthetic replay is isolated from live sensors. Future verification will consume the same candidate model before using the common SOS service. The five-second countdown remains a configurable prototype default subject to validation.
+The monitoring adapter is foreground-only. Its local potential-event model enters the local verification prototype; monitoring stops before verification and requires explicit restart. Verification uses a configurable monotonic five-second default, produces one local result and never invokes SOS or notifications in this phase. Live and synthetic results have separate types; a future real-alert interface must accept only eligible live results and explicitly reject synthetic inputs. Interrupted verification does not silently expire on resume. Process termination can lose this in-memory state. Sensor thresholds, timing and the countdown are experimental and not validated safety performance. Synthetic replay remains isolated from live sensors.
+
+Verification feedback uses native foreground audio and haptic APIs with an original electronically generated alert tone. Feedback is best effort, respects platform audio settings, and is stopped when verification ends or the app is interrupted. Android requests vibration permission; neither platform uses background audio or background location for this flow.
+
+The alert asset `apps/mobile/assets/verification_alert.wav` was generated specifically for SafeGuard at the project owner's direction and is maintained by the SafeGuard project owner. It uses no third-party recording or music. The repository does not currently specify a distribution license; licensing remains the owner's decision. The complete source to reproduce the tone, run from `apps/mobile`, is:
+
+```python
+import math
+import struct
+import wave
+
+rate = 22050
+frames = int(rate * 0.8)
+with wave.open("assets/verification_alert.wav", "wb") as sound:
+    sound.setparams((1, 2, rate, frames, "NONE", "not compressed"))
+    data = bytearray()
+    for index in range(frames):
+        time = index / rate
+        envelope = max(0.0, min(1.0, time / 0.02, (0.32 - time) / 0.02)) if time < 0.32 else 0.0
+        data.extend(struct.pack("<h", int(7500 * envelope * math.sin(2 * math.pi * 880 * time))))
+    sound.writeframes(data)
+```
 
 ## 5. Backend modules and control flow
 
