@@ -268,7 +268,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+			shellScript = "if [ \"${BYPASS_PERMISSION_LOCATION_ALWAYS:-0}\" != \"1\" ]; then\n  echo \"error: Set BYPASS_PERMISSION_LOCATION_ALWAYS=1 before resolving packages and building SafeGuard.\"\n  exit 1\nfi\n/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
 		};
 /* End PBXShellScriptBuildPhase section */
 

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../auth/data/auth_repository.dart';
+import '../../location/location_card.dart';
 
 const _paths = ['/welcome', '/contacts', '/alerts', '/profile'];
 const _ink = Color(0xFF123B38);
@@ -160,6 +161,8 @@ class DashboardHome extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 20),
+                const LocationCard(),
                 const SizedBox(height: 28),
                 Text(
                   'Your safety network',
