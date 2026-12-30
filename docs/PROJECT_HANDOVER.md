@@ -2,18 +2,20 @@
 
 ## Start here
 
-**2026-12-30 · After Phase 9 · Continuity protocol approved.** Phase 10 has not started. The owner reported Mac access through 31 December 2026 with no confirmed handoff time. Recheck access and dates before scheduling device work.
+**2026-12-30 · Phase 10 · Synthetic iPhone verification passed.** The [implementation and tests](PRD.md#27-development-progress-and-change-history) are local and uncommitted. The owner reported Mac access through 31 December 2026 with no confirmed handoff time. Recheck access and dates before scheduling device work.
 
 1. Read [AGENTS.md](../AGENTS.md), the full [PRD](PRD.md) including its [development history](PRD.md#27-development-progress-and-change-history), and this handover. Review the [plan](DEVELOPMENT_PLAN.md), [architecture](ARCHITECTURE.md), [schema](DATABASE_SCHEMA.md) and [API](API_DOCUMENTATION.md) for the task. The PRD governs product requirements.
 2. Run `git status --short --branch --untracked-files=all` and `git log -2 --format='%H %s'`. Inspect relevant diffs and preserve local work. Verify the remote separately before claiming synchronization.
-3. **Next action** — Verify the owner-approved documentation checkpoint on GitHub, then write the [Phase 10 plan](#phase-10-and-near-term-priorities) in the PRD before implementation. Approval covers the documentation commit and push, synthetic Phase 10 development and combined iPhone test build. Any Phase 10 commit or push requires separate approval.
+3. **Next action** — Present the ten files below for owner approval. Before any approved commit or push, verify Shardul attribution and GitHub access, review the staged diff and exclude the local helper. Keep production SOS disabled and Phase 11 on hold.
+
+**Device state** — The owner saw five resolved cards, forgot the test pairing and closed the app. The encrypted test history remains on the phone. The temporary services and Flutter debug session have stopped. See [the final counts](#phase-10-and-near-term-priorities) before interpreting this history in a fresh emulator.
 
 ### Checkpoint and local work
 
-- Repository `shardulsemwal/SAFE-GUARD-SYSTEM`, branch `feat/safeguard-foundation`. The last verified GitHub tip and local base for this documentation task were `a22d1ea41802ab6733fbb7a8e7a65c3e3115ef66` (handover), directly after `feaa6f9e48b7365579f899951070fb500b76e9f1` (Phase 9 queue). Recheck the actual HEAD each session.
-- At the start of this task tracked files were clean. The untracked helper `services/api/scripts/live-profile-check.ts` is intentionally local. Preserve it on the Mac and exclude it from commits and transfers pending owner-approved sensitivity review.
-- The [continuity entry](PRD.md#27-development-progress-and-change-history) lists the four documentation changes included in this checkpoint. No application code or dependency changes were made. No application tests or device checks were rerun for this entry.
-- **Environment blockers** — Prior local checks found that Git author and committer did not match Shardul, and the approved Firebase CLI account was secondary. Verify the approved identities before use. Do not rely on defaults or change global settings. The prior debug bundle showed a Shardul profile, but signing availability for another build is unconfirmed. Recheck disk space and [certificate validity](#iphone-and-mac-handoff).
+- Repository `shardulsemwal/SAFE-GUARD-SYSTEM`, branch `feat/safeguard-foundation`. Verified documentation checkpoint on GitHub and locally at `22b9420df59583da0411322bb33a46adadb2a46a`. Its parent was `a22d1ea41802ab6733fbb7a8e7a65c3e3115ef66` (handover), directly after `feaa6f9e48b7365579f899951070fb500b76e9f1` (Phase 9 queue). Recheck the actual HEAD each session.
+- At the start of Phase 10 tracked files were clean. The untracked helper `services/api/scripts/live-profile-check.ts` is intentionally local. Preserve it on the Mac and exclude it from commits and transfers pending owner-approved sensitivity review.
+- **Local work since that commit** — Under `apps/mobile/lib/features/`, the dashboard shell, new `sos/manual_test_sos.dart`, synthetic journal and engine changed. Also preserve `apps/mobile/tool/phase9_device.dart`, `apps/mobile/test/synthetic_queue_engine_test.dart` and the PRD, handover, architecture and development plan changes. No dependency, API, cloud or rule changes.
+- **Identities** — The Git defaults did not match Shardul. The approved documentation commit used verified GitHub no-reply attribution for that process only. Repeat verification before future commits. Select the approved secondary Firebase CLI account explicitly. The combined build used the existing Shardul signing profile. Recheck the [time-sensitive prerequisites](#iphone-and-mac-handoff) before device work.
 - At each meaningful checkpoint refresh this opening summary with the current state, remaining tests, blockers and next safe action. Keep dated changes in the PRD and preserve evidence below.
 
 ## Architecture and boundaries
@@ -47,6 +49,7 @@ The numbered table follows the documented roadmap, not the order in which protot
 | 7 — Automatic detection prototype | Implemented foreground-only, user-started sensor monitoring and synthetic replay; physical sensor availability and stop-on-background were confirmed. Candidate accuracy is unvalidated; no real crash or dispatch test. |
 | 8 — Verification prototype | Implemented local full-screen countdown, cancellation/help actions and feedback. Physical synthetic expiry, both actions and interruption were confirmed; no SOS or notification is sent. |
 | 9 — Common SOS / offline prototype | Implemented and pushed **synthetic/emulator-only** queue, API, reconciliation and mock outbox. Physical iPhone test covered offline persistence, restart, outage/retry, repeat-event check and resolution. Real activation and dispatch remain disabled. |
+| 10 — Manual TEST SOS | Implemented locally. Automated checks and the iPhone manual walkthrough passed, including resolution before first upload. The normal app still has SOS disabled. |
 
 Additional completed work includes a dashboard with disabled SOS, four navigation areas, contact UI, and a foreground location card. The iPhone confirmed fresh/approximate/denied/services-off location states; last-known fallback was automated-test verified but not physically observed.
 
@@ -70,7 +73,7 @@ apps/mobile/
   lib/features/verification/     # countdown, feedback, result types
   lib/features/sos/              # synthetic journal, queue, UI bindings
   tool/ios_foreground.sh         # sets iOS Always-permission bypass flag
-  tool/phase9_device.dart        # separate, debug-only synthetic test app
+  tool/phase9_device.dart        # combined Phase 9/10 isolated dashboard
   tool/synthetic_journal_probe.dart # synthetic native-storage probe
   test/                          # Flutter unit/widget tests
 services/api/
@@ -198,28 +201,40 @@ Close that dedicated PowerShell session after testing. The current iPhone test p
 
 ## Evidence and limitations
 
+**Phase 10, 2026-12-30.** Final formatter and analysis clean, 81 Flutter tests passed after correcting the accessibility test lifecycle. The mobile restart test uses a memory journal and a new engine instance. A separate in-memory SQLite check exercised the manual query. Neither verifies SQLCipher on the physical phone. Backend typecheck, scoped lint and formatting passed, 12 tests passed and 5 emulator cases were skipped in the ordinary run. The separate demo run passed 7 API tests and the rules script. See [PRD history](PRD.md#27-development-progress-and-change-history) for intermediate failures and corrections.
+
+**Physical iPhone 13, 30 December 2026.** A committed offline request survived repeated activation and force-close/relaunch. During a controlled API outage it reached **Retry needed**. After manual retry the emulator accepted one incident. Resolution cancelled its only mock job with zero attempts. Early release, dragging away and a screen lock cancelled the hold. The app returned offline. The second manual request showed **Resolution pending** before reconnection. Firestore still contained only the first incident until reconnection, then showed two resolved incidents. The second was created resolved without a job. No location documents were written. These checks used the separate debug build and a broker. They do not establish direct iOS Auth SDK emulator behavior, automatic recovery before retry exhaustion, power-loss durability or real alert delivery.
+
 The following results were recorded through Phase 9. Keep later runs dated and separate, including failed, skipped and pending checks.
 
 - Latest recorded automated run: Flutter analysis and **77 tests passed**; backend typecheck, lint and formatting passed, with **12 ordinary tests passed and 5 emulator tests skipped** in that ordinary run. A separate demo-emulator run passed **7 synthetic API tests** and the Firestore rules tests. Re-run appropriate checks after changes; these are recorded results, not a guarantee of the current environment.
 - Physical iPhone: real Firebase email/password and Google sign-in/linking, profile persistence, dashboard/contact synthetic CRUD, foreground location permissions, sensor availability and synthetic verification were previously confirmed. Phase 9 used a separate debug app and emulators: offline queue, force-close/relaunch, retry after an API outage, repeat-event check and resolution worked. No real SOS, email, SMS or push delivery was tested.
-- Two distinct synthetic incidents appeared during the Phase 9 walkthrough; their origin is unknown because temporary emulator data/action history was cleared. Separate completed presses of the original test-only creation button could have produced them. Retry and lifecycle handlers did not create new events in code review; a later repeat-event test added no third incident. The creation control was subsequently guarded and covered by automated unit/widget tests, **but that latest control change was not physically retested**.
+- Two distinct synthetic incidents appeared during the original Phase 9 walkthrough. Their origin remains unknown because temporary emulator data and action history were cleared. Separate presses of the original control could have produced them. Code review found no event creation in retry or lifecycle handlers. The guard had automated coverage only at the Phase 9 checkpoint. During the combined Phase 10 iPhone recheck, repeating the first event left four resolved cards. Preparing and saving a separate test added exactly one card and disabled creation again.
 - Native iOS/Android emulator probes covered encrypted reopening, wrong/missing-key rejection, rollback and owner isolation after process termination. They do not prove survival of sudden power loss or termination during an in-progress write. Do not claim real incident readiness from synthetic tests. Queue retries occur only while the OS permits execution; force-stop/background behavior and offline resolution need continued testing.
-- Free storage was approximately 14 GiB after the last build and cleanup; check again before builds. Temporary emulator processes and pairing files were stopped/removed. Do not remove unrelated files, SDKs, virtual devices or credentials without approval.
+- The original Phase 9 run reported about 14 GiB free after cleanup. Recheck space before building. Preserve unrelated files, SDKs, virtual devices and credentials.
 
 ## Phase 10 and near-term priorities
 
-**Approved scope, implementation pending.** Start by reviewing the creation guard in `apps/mobile/tool/phase9_device.dart` and its tests in `apps/mobile/test/synthetic_queue_engine_test.dart`. Add a press-and-hold manual **TEST SOS** to the existing dashboard in the isolated debug harness. Bypass sensor verification, reuse the existing owner-scoped encrypted journal and demo API, and preserve replay controls. Keep the normal app's SOS disabled. Real manual SOS remains Phase 3 work.
+**Use the verified build** at `apps/mobile/build/ios/Debug-iphoneos/Runner.app` on this Mac. The old `build/ios/iphoneos/Runner.app` copy still contains Phase 9 only. These generated artifacts are local. Xcode used the existing debug target `tool/phase9_device.dart`, a separate test bundle, the Phase 9 device flag, approved private HTTPS endpoint, foreground permission bypass and exclusion of `GoogleService-Info.plist`. The new signed kernel contains both controls. No provisioning or trust changes were made.
 
-**Pending checks** — Cover early release, interruption, one record per completed activation, repeat attempts, restart, outage and retry, and resolution before upload. With explicit device approval and confirmed signing and HTTPS trust, prioritize the physical iPhone recheck of the guard and recovery. Record the device and emulator results separately. If blocked, document the failed prerequisite and continue approved automated checks without changing trust or using production services.
+**Combined walkthrough completed, 30 December 2026.** The existing signed build relaunched without a rebuild. The approved Shardul signing identity, iPhone, private network and pinned TLS chain matched. Normal certificate validation was enabled and the restricted broker returned HTTP 403 to the Mac. The test used only `demo-safeguard-phase9` and no ADC.
 
-Phase 10 in `DEVELOPMENT_PLAN.md` is **offline and resilience**, not permission to enable production SOS. On explicit approval, define and test owner-isolated, restart-safe persistence; immutable event IDs/payloads and idempotency; offline resolution/reconciliation; network and permission failure UX; retry exhaustion and user retry; and lifecycle, clock, storage, key-loss and OS-execution limits. The approved Phase 9 synthetic policy uses an initial attempt plus up to eight automatic retries, exponential backoff with jitter, a 60-second scheduled-backoff cap while honoring a longer server `Retry-After`, and preserves exhausted entries as `Retry Needed`. Revalidate these decisions before applying them to real alerts. Use demo emulators and mock adapters; no real GPS or notification recipients.
+| Record | Final result in the initially empty emulator |
+|---|---|
+| Manual A, recovered after force-close | Accepted after manual retry, then resolved. Its single mock job was cancelled with zero delivery attempts. |
+| Manual B, resolved offline | Created resolved on reconnection, without a job. |
+| Deliberately prepared Phase 9 replay fixture | Resolved offline and created resolved on reconnection, without a job. |
+
+The three records had one idempotency record and one event index each. No location documents were present. Two older resolved cards existed only in the local history, accounting for the five cards on the phone. All four service ports closed after shutdown. The temporary pairing file, app copy, IPA and launch override were removed. Approximately 11 GiB was free. For a future approved run, check the installed build, signing, disk, phone address, CA, server certificate and journal baseline before starting the isolated stack.
+
+The Phase 9 retry policy remains one initial attempt plus up to eight automatic retries with jitter, a 60-second backoff cap and longer server retry delays honored. Exhaustion leaves **Retry Needed**. Real alerts, real retry policy, clock and key-loss resilience beyond automated coverage and unrestricted OS execution remain outside this verification.
 
 Before Mac access ends, in priority order:
 
 1. Preserve access to the pushed checkpoint and this handover; confirm the approved GitHub identity, team access, and a safe handoff path. Do not copy private credentials, certificates or signing material into Git or another account.
-2. While Xcode and the iPhone are still available, ask the owner whether to approve a **targeted physical recheck of the latest test-only creation guard** and any essential iOS signing/device evidence. The cause of the earlier second event cannot be reconstructed from cleared test data. Do not imply the guard was physically retested without evidence.
+2. Keep the physical results with the checkpoint. Recheck signing and provisioning if the phone needs a future build. Reuse the existing signed artifact only if its identity, source and endpoint still match.
 3. Confirm the exact Mac-access cutoff and certificate expiry. If a test needs a renewed leaf or a replacement CA/device trust, request the specific approval first. Windows cannot replace Xcode/iPhone signing or native iOS verification.
 4. Prepare a Windows/Android and emulator continuation plan, check SDK/tool availability, and arrange an Android physical device for FCM and platform-specific tests. Do not install dependencies or enable FCM without approval.
-5. After Phase 10 approval, continue offline resilience and then the remaining P0 manual SOS, consent, email, guardian and Android FCM work. Secure public deployment, costs, provider configuration and real-recipient tests are separate gates.
+5. Review the remaining resilience gaps with the owner. Real P0 manual SOS, consent, email, guardian access and Android FCM remain separately gated. Public deployment, costs, provider configuration and real-recipient tests require separate decisions.
 
 For a four-person team, assign mobile, backend, Firebase/security, and sensors/reliability owners; use small branches and focused pull requests. Require passing applicable checks and **two peer reviewers** for authorization, Firestore rules, secrets/configuration and notification semantics. Never merge to `main`, deploy rules, activate real dispatch, or start a later phase without owner approval.

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,11 +54,20 @@ class DashboardShell extends StatelessWidget {
 }
 
 class DashboardHome extends ConsumerWidget {
-  const DashboardHome({super.key});
+  const DashboardHome({super.key}) : _testPanel = null;
+
+  // The paired debug harness must never watch live auth, GPS or sensors.
+  const DashboardHome.synthetic({super.key, required Widget panel})
+    : _testPanel = panel;
+  final Widget? _testPanel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rawName = ref.watch(authSessionProvider).value?.name?.trim();
+    final testPanel = _testPanel;
+    if (testPanel != null && !kDebugMode) return const SizedBox.shrink();
+    final rawName = testPanel != null
+        ? null
+        : ref.watch(authSessionProvider).value?.name?.trim();
     final name = rawName == null || rawName.isEmpty
         ? null
         : rawName.split(RegExp(r'\s+')).first;
@@ -99,97 +109,16 @@ class DashboardHome extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Your safety dashboard',
+                  testPanel == null
+                      ? 'Your safety dashboard'
+                      : 'TEST ONLY · No real alerts or location',
                   style: theme.textTheme.bodyLarge?.copyWith(color: _muted),
                 ),
                 const SizedBox(height: 24),
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFDCEAE7)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.info_outline,
-                            color: Color(0xFF00695C),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Safety features inactive',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: _ink,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'SOS and emergency alerts are not available. Experimental monitoring cannot send alerts.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: _muted,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton.icon(
-                        onPressed: null,
-                        style: ButtonStyle(
-                          minimumSize: const WidgetStatePropertyAll(
-                            Size.fromHeight(64),
-                          ),
-                          backgroundColor: const WidgetStatePropertyAll(
-                            Color(0xFFE0EAE8),
-                          ),
-                          foregroundColor: const WidgetStatePropertyAll(
-                            Color(0xFF425D59),
-                          ),
-                          shape: WidgetStatePropertyAll(
-                            RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                        ),
-                        icon: const Icon(Icons.sos),
-                        label: const Text('SOS · Not available yet'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const LocationCard(),
-                const SizedBox(height: 20),
-                const MonitoringCard(),
-                const SyntheticQueuePanel(),
-                const SizedBox(height: 28),
-                Text(
-                  'Your safety network',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: _ink,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _FeatureTile(
-                  icon: Icons.people_outline,
-                  title: 'Emergency contacts',
-                  subtitle: 'Manage saved contacts',
-                  onTap: () => context.go('/contacts'),
-                ),
-                const SizedBox(height: 10),
-                _FeatureTile(
-                  icon: Icons.notifications_none,
-                  title: 'Alerts',
-                  subtitle: 'Not available yet',
-                  onTap: () => context.go('/alerts'),
-                ),
+                if (testPanel != null)
+                  testPanel
+                else
+                  ..._standardCards(context, theme),
               ],
             ),
           ),
@@ -197,6 +126,83 @@ class DashboardHome extends ConsumerWidget {
       ),
     );
   }
+
+  List<Widget> _standardCards(BuildContext context, ThemeData theme) => [
+    Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFDCEAE7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.info_outline, color: Color(0xFF00695C)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Safety features inactive',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: _ink,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'SOS and emergency alerts are not available. Experimental monitoring cannot send alerts.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: _muted),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: null,
+            style: ButtonStyle(
+              minimumSize: const WidgetStatePropertyAll(Size.fromHeight(64)),
+              backgroundColor: const WidgetStatePropertyAll(Color(0xFFE0EAE8)),
+              foregroundColor: const WidgetStatePropertyAll(Color(0xFF425D59)),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+            icon: const Icon(Icons.sos),
+            label: const Text('SOS · Not available yet'),
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 20),
+    const LocationCard(),
+    const SizedBox(height: 20),
+    const MonitoringCard(),
+    const SyntheticQueuePanel(),
+    const SizedBox(height: 28),
+    Text(
+      'Your safety network',
+      style: theme.textTheme.titleLarge?.copyWith(
+        color: _ink,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+    const SizedBox(height: 12),
+    _FeatureTile(
+      icon: Icons.people_outline,
+      title: 'Emergency contacts',
+      subtitle: 'Manage saved contacts',
+      onTap: () => context.go('/contacts'),
+    ),
+    const SizedBox(height: 10),
+    _FeatureTile(
+      icon: Icons.notifications_none,
+      title: 'Alerts',
+      subtitle: 'Not available yet',
+      onTap: () => context.go('/alerts'),
+    ),
+  ];
 }
 
 class _FeatureTile extends StatelessWidget {

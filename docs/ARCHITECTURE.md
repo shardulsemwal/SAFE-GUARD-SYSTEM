@@ -176,11 +176,19 @@ The mobile build may receive non-secret settings such as `APP_ENV`, `API_BASE_UR
 
 ### Phase 9 synthetic queue isolation
 
-The Phase 9 queue is debug-only and defaults off. It accepts only eligible `SyntheticVerificationResult` values; live results and manual SOS are not connected. A separately configured emulator-only Express process requires loopback Auth and Firestore emulators and the `demo-safeguard-phase9` project ID, uses an explicit emulator credential rather than ADC, and offers only a mock outbox. Synthetic location is unavailable by default; its optional fixed fixture cannot contain real device coordinates. The approved reconciliation endpoint preserves the immutable creation payload and idempotency key while recording later resolution.
+The Phase 9 queue is debug-only and defaults off. The verification input accepts only eligible `SyntheticVerificationResult` values. Live results remain disconnected. A separately configured emulator-only Express process requires loopback Auth and Firestore emulators and the `demo-safeguard-phase9` project ID, uses an explicit emulator credential rather than ADC, and offers only a mock outbox. Synthetic location is unavailable by default; its optional fixed fixture cannot contain real device coordinates. The approved reconciliation endpoint preserves the immutable creation payload and idempotency key while recording later resolution.
 
 The encrypted journal uses SQLCipher transactions with a per-owner database key held by the existing secure-storage plugin. Android pins the plugin version and uses a synchronous barrier for its dedicated key-storage preference files because the plugin's normal write uses asynchronous `apply()`; automatic reset-on-error is disabled. iOS uses a device-only unlocked Keychain item. The queue directory and key namespace are excluded from backups. These mechanisms require native recovery tests and do not guarantee survival of uninstall, key loss, OS failure or device damage. SQLCipher currently requires CocoaPods fallback on iOS because the plugin lacks Swift Package Manager support.
 
 The separately signed, debug-only iPhone harness uses a distinct bundle identifier and keychain service; it does not initialize the production Firebase app or bundle its Firebase client plist. A private-LAN HTTPS proxy accepts only the configured test-device IP, a short-lived pairing session and the broker-issued emulator token. The broker uses a fixed synthetic account and loopback Auth emulator; the API and Firestore emulator are also loopback-only. The proxy and app fail closed and cannot activate real dispatch. Broker-based authentication does not test direct iOS Firebase Auth SDK emulator compatibility. The test bundle is not a production deployment configuration.
+
+### Phase 10 manual TEST SOS
+
+The isolated iOS entry point mounts the existing dashboard in synthetic mode. It replaces live cards with the paired test panel and skips the normal auth, location and sensor providers. The normal app keeps its disabled SOS control. A two-second foreground hold or explicit accessibility confirmation invokes `activateManualTest()` directly. Early release, drag or interruption cancels the hold. The duration is a test setting.
+
+The journal stores a local `manual:` source prefix to distinguish these requests from Phase 9 replay. Inside one SQLCipher transaction it returns any unresolved manual entry for that owner or inserts a new one. Repeated activation retains the original event, key and time, including while resolution is pending. No local migration, Firestore schema or API change is required. The existing transport sends only `detectionType: test` with no manual GPS data to the demo API.
+
+After pairing, relaunch or foreground return, the harness recovers offline. Choose **Go online** to enable the existing retry driver and reconciliation. Test server acceptance and resolution are displayed separately. Neither proves provider delivery. Phase 9 replay controls are disabled while a manual test is outstanding.
 
 ## 9. Deviations and pending approval
 

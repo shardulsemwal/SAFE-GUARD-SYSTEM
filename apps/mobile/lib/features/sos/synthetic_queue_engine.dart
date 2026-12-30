@@ -284,6 +284,20 @@ class SyntheticQueueEngine {
     return record;
   }
 
+  // No sensor result is fabricated. The wire contract remains test-only.
+  Future<SyntheticQueueRecord> activateManualTest() async {
+    final activatedAt = _now().toUtc();
+    final generation = _generation;
+    if (!_foreground ||
+        (await session())?.uid != ownerUid ||
+        generation != _generation) {
+      throw StateError('Synthetic session unavailable');
+    }
+    final record = await journal.enqueueManual(activatedAt);
+    if (_foreground && _driverEnabled) unawaited(_drive());
+    return record;
+  }
+
   Future<void> recover() async {
     if (!_foreground || (await session())?.uid != ownerUid) {
       throw StateError('Synthetic session unavailable');

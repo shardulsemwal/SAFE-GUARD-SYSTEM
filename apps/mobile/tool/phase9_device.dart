@@ -7,6 +7,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeguard/features/shell/presentation/dashboard_shell.dart';
+import 'package:safeguard/features/sos/manual_test_sos.dart';
 import 'package:safeguard/features/sos/synthetic_journal.dart';
 import 'package:safeguard/features/sos/synthetic_queue_engine.dart';
 import 'package:safeguard/features/verification/verification_controller.dart';
@@ -90,7 +93,9 @@ void main() {
     return;
   }
   runApp(
-    const MaterialApp(debugShowCheckedModeBanner: false, home: DeviceTest()),
+    const ProviderScope(
+      child: MaterialApp(debugShowCheckedModeBanner: false, home: DeviceTest()),
+    ),
   );
 }
 
@@ -109,6 +114,10 @@ class _DeviceTestState extends State<DeviceTest> with WidgetsBindingObserver {
   SqlCipherSyntheticJournal? _journal;
   SyntheticQueueEngine? _engine;
   bool _busy = false, _online = false;
+  bool _foreground = true;
+  bool _refreshing = false;
+  int _generation = 0;
+  Timer? _statusTimer;
   String _message = 'Offline test mode. No real alerts are sent.';
   List<SyntheticQueueRecord> _entries = [];
 
@@ -116,7 +125,24 @@ class _DeviceTestState extends State<DeviceTest> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _restore();
+    _busy = true;
+    _restore().whenComplete(() {
+      if (mounted) setState(() => _busy = false);
+    });
+    _statusTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (!_foreground || _engine == null || _busy || _refreshing || !_online) {
+        return;
+      }
+      _refreshing = true;
+      try {
+        await _refresh();
+      } catch (_) {
+        _message = 'Test queue unavailable. Check pairing and refresh.';
+      } finally {
+        _refreshing = false;
+        if (mounted) setState(() {});
+      }
+    });
   }
 
   Future<void> _restore() async {
@@ -169,6 +195,7 @@ class _DeviceTestState extends State<DeviceTest> with WidgetsBindingObserver {
         return _identity;
       },
     );
+    await _engine!.pauseForOffline();
   }
 
   Future<void> _exchange() async {
@@ -222,7 +249,10 @@ class _DeviceTestState extends State<DeviceTest> with WidgetsBindingObserver {
   }
 
   Future<void> _refresh() async {
-    if (_engine != null) _entries = await _engine!.visibleEntries();
+    final engine = _engine;
+    if (engine == null) return;
+    final entries = await engine.visibleEntries();
+    if (engine == _engine && mounted) _entries = entries;
   }
 
   Future<void> _add({bool duplicate = false}) => _action(() async {
@@ -248,18 +278,31 @@ class _DeviceTestState extends State<DeviceTest> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) {
+    _foreground = state == AppLifecycleState.resumed;
+    _generation++;
+    if (!_foreground) {
       _engine?.interrupt();
       _online = false;
-      _message = 'Monitoring stopped. Return and choose Go online to retry.';
+      _message = 'Test transport paused. Choose Go online to retry.';
     } else if (_engine != null) {
-      unawaited(_action(() => _engine!.pauseForOffline()));
+      unawaited(_recoverOffline(_engine!));
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _recoverOffline(SyntheticQueueEngine engine) async {
+    try {
+      await engine.pauseForOffline();
+      await _refresh();
+    } catch (_) {
+      _message = 'Unable to recover test queue. Refresh to retry.';
     }
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _statusTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _engine?.interrupt();
     _journal?.close();
@@ -268,117 +311,146 @@ class _DeviceTestState extends State<DeviceTest> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('SafeGuard TEST ONLY')),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            'Synthetic incidents only. No real alerts or location are sent.',
+  Widget build(BuildContext context) => DashboardHome.synthetic(
+    panel: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Synthetic incidents only. No real alerts or location are sent.',
+        ),
+        Text(_message),
+        if (_engine?.failureStatus != null)
+          const Text('Storage unavailable. Test submission is unconfirmed.'),
+        if (_engine == null) ...[
+          TextField(
+            controller: _code,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'One-time pairing code',
+            ),
           ),
-          Text(_message),
-          if (_engine == null) ...[
-            TextField(
-              controller: _code,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'One-time pairing code',
-              ),
-            ),
-            FilledButton(
-              onPressed: _busy || _client == null ? null : _pair,
-              child: const Text('Pair test device'),
-            ),
-          ] else ...[
-            Text(
-              _online ? 'Test transport: online' : 'Test transport: offline',
-            ),
-            SyntheticCreationControls(
-              gate: _creationGate,
-              hasEntries: _entries.isNotEmpty,
-              busy: _busy,
-              online: _online,
-              onCreate: () => unawaited(_add()),
-              onPrepareAnother: () => setState(_creationGate.prepareAnother),
-              onRepeat: () => unawaited(_add(duplicate: true)),
-            ),
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () => _action(() async {
-                      if (_online) {
-                        _online = false;
-                        await _engine!.pauseForOffline();
-                        _message = 'Offline test mode.';
-                      } else {
-                        _online = true;
-                        await _exchange();
-                        await _engine!.resume();
+          FilledButton(
+            onPressed: _busy || _client == null ? null : _pair,
+            child: const Text('Pair test device'),
+          ),
+        ] else ...[
+          Text(_online ? 'Test transport: online' : 'Test transport: offline'),
+          const SizedBox(height: 12),
+          ManualTestSos(
+            engine: _engine!,
+            entries: _entries,
+            busy: _busy,
+            onSaved: () async {
+              await _refresh();
+              if (mounted) setState(() {});
+            },
+          ),
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => _action(() async {
+                    if (_online) {
+                      _online = false;
+                      await _engine!.pauseForOffline();
+                      _message = 'Offline test mode.';
+                    } else {
+                      final generation = _generation;
+                      await _exchange();
+                      if (!_foreground || generation != _generation) return;
+                      _online = true;
+                      await _engine!.resume();
+                      if (_foreground && generation == _generation) {
                         _message = 'Test transport online.';
                       }
-                    }),
-              child: Text(_online ? 'Go offline' : 'Go online'),
-            ),
-            OutlinedButton(
-              onPressed: _busy ? null : () => _action(_refresh),
-              child: const Text('Refresh test status'),
-            ),
-            TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => _action(() async {
-                      _engine?.interrupt();
-                      await _journal?.close();
-                      _journal = null;
-                      _engine = null;
-                      _identity = null;
-                      _pairingSession = null;
-                      _online = false;
-                      _client?.options.headers.remove(
-                        'X-SafeGuard-Test-Session',
-                      );
-                      await _storage.delete(key: 'phase9-session');
-                      _message = 'Test pairing removed. The encrypted test queue is preserved.';
-                    }),
-              child: const Text('Forget test pairing'),
-            ),
-            for (final entry in _entries)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    children: [
-                      Text('Test incident: ${entry.status}'),
-                      if (entry.status == 'retryNeeded' ||
-                          entry.status == 'blocked')
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _action(
-                                  () => _engine!.retryNow(entry.clientEventId),
+                    }
+                  }),
+            child: Text(_online ? 'Go offline' : 'Go online'),
+          ),
+          OutlinedButton(
+            onPressed: _busy ? null : () => _action(_refresh),
+            child: const Text('Refresh test status'),
+          ),
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => _action(() async {
+                    _engine?.interrupt();
+                    await _journal?.close();
+                    _journal = null;
+                    _engine = null;
+                    _identity = null;
+                    _pairingSession = null;
+                    _online = false;
+                    _client?.options.headers.remove('X-SafeGuard-Test-Session');
+                    await _storage.delete(key: 'phase9-session');
+                    _message = 'Test pairing removed. The encrypted test queue is preserved.';
+                  }),
+            child: const Text('Forget test pairing'),
+          ),
+          for (final entry in [
+            ..._entries.where((e) => e.isManual && e.status != 'resolved'),
+            ..._entries.where((e) => !e.isManual || e.status == 'resolved'),
+          ])
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    Text(
+                      entry.isManual
+                          ? 'Manual TEST SOS'
+                          : 'Phase 9 test incident',
+                    ),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(testRequestStatus(entry)),
+                    ),
+                    Text(entry.activatedAt),
+                    if (entry.status == 'retryNeeded' ||
+                        entry.status == 'blocked')
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _action(
+                                () => _engine!.retryNow(entry.clientEventId),
+                              ),
+                        child: const Text('Retry test incident'),
+                      ),
+                    if (entry.status != 'resolved' && !entry.resolveRequested)
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _action(
+                                () => _engine!.requestResolution(
+                                  entry.clientEventId,
                                 ),
-                          child: const Text('Retry test incident'),
+                              ),
+                        child: Text(
+                          entry.isManual
+                              ? 'I’m safe · Resolve TEST SOS'
+                              : 'Resolve test incident',
                         ),
-                      if (entry.status != 'resolved')
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _action(
-                                  () => _engine!.requestResolution(
-                                    entry.clientEventId,
-                                  ),
-                                ),
-                          child: const Text('Resolve test incident'),
-                        ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
-          ],
+            ),
+          const Divider(),
+          const Text('Phase 9 · Synthetic replay controls'),
+          SyntheticCreationControls(
+            gate: _creationGate,
+            hasEntries: _entries.isNotEmpty,
+            busy:
+                _busy ||
+                _entries.any((e) => e.isManual && e.status != 'resolved'),
+            online: _online,
+            onCreate: () => unawaited(_add()),
+            onPrepareAnother: () => setState(_creationGate.prepareAnother),
+            onRepeat: () => unawaited(_add(duplicate: true)),
+          ),
         ],
-      ),
+      ],
     ),
   );
 }

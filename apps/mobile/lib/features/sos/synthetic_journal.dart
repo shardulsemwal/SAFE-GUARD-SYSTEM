@@ -82,6 +82,7 @@ class SyntheticQueueRecord {
       idempotencyKey,
       activatedAt,
       status;
+  bool get isManual => sourceEventId.startsWith('manual:');
   final int attempts, nextAttemptAt;
   final bool resolveRequested;
   final String? serverId;
@@ -105,6 +106,7 @@ class SyntheticQueueRecord {
 }
 
 abstract interface class SyntheticJournal {
+  Future<SyntheticQueueRecord> enqueueManual(DateTime activatedAt);
   Future<SyntheticQueueRecord> enqueue(
     SyntheticVerificationResult result, {
     SyntheticLocationFixture? location,
@@ -360,15 +362,40 @@ class SqlCipherSyntheticJournal implements SyntheticJournal {
         result.outcome != VerificationOutcome.expired) {
       throw StateError('Verification outcome cannot create an incident');
     }
+    return _enqueue(result.eventId, result.finishedAt, location: location);
+  }
+
+  @override
+  Future<SyntheticQueueRecord> enqueueManual(DateTime activatedAt) =>
+      _enqueue('manual:${newSyntheticUuid()}', activatedAt, manual: true);
+
+  Future<SyntheticQueueRecord> _enqueue(
+    String sourceId,
+    DateTime activatedAt, {
+    SyntheticLocationFixture? location,
+    bool manual = false,
+  }) {
     return _db.transaction((tx) async {
       final existing = await tx.query(
         'synthetic_queue',
         where: 'source_event_id = ?',
-        whereArgs: [result.eventId],
+        whereArgs: [sourceId],
         limit: 1,
       );
       if (existing.isNotEmpty) {
         return SyntheticQueueRecord.fromMap(existing.single);
+      }
+      // Different gestures and even a new process must reuse an open manual
+      // incident. Check and insert in one owner-scoped SQLCipher transaction.
+      if (manual) {
+        final active = await tx.query(
+          'synthetic_queue',
+          where: "source_event_id GLOB 'manual:*' AND status <> 'resolved'",
+          limit: 1,
+        );
+        if (active.isNotEmpty) {
+          return SyntheticQueueRecord.fromMap(active.single);
+        }
       }
       final count =
           Sqflite.firstIntValue(
@@ -377,11 +404,11 @@ class SqlCipherSyntheticJournal implements SyntheticJournal {
           0;
       if (count >= 50) throw StateError('Synthetic queue is full');
       final row = <String, Object?>{
-        'source_event_id': result.eventId,
+        'source_event_id': sourceId,
         'client_event_id': newSyntheticUuid(),
         'idempotency_key': newSyntheticUuid(),
         'activated_at': DateTime.fromMillisecondsSinceEpoch(
-          result.finishedAt.millisecondsSinceEpoch,
+          activatedAt.millisecondsSinceEpoch,
           isUtc: true,
         ).toIso8601String(),
         'status': 'queued',

@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safeguard/features/auth/data/auth_repository.dart';
+import 'package:safeguard/features/shell/presentation/dashboard_shell.dart';
+import 'package:safeguard/features/sos/manual_test_sos.dart';
 import 'package:safeguard/features/sos/synthetic_journal.dart';
 import 'package:safeguard/features/sos/synthetic_queue_engine.dart';
 import 'package:safeguard/features/sos/synthetic_queue_widgets.dart';
@@ -25,6 +27,16 @@ SyntheticSession session(String uid) {
 
 class MemoryJournal implements SyntheticJournal {
   final Map<String, Map<String, Object?>> rows = {};
+
+  @override
+  Future<SyntheticQueueRecord> enqueueManual(DateTime activatedAt) async {
+    for (final row in rows.values) {
+      final entry = SyntheticQueueRecord.fromMap(row);
+      if (entry.isManual && entry.status != 'resolved') return entry;
+    }
+    return _insert('manual:${newSyntheticUuid()}', activatedAt);
+  }
+
   @override
   Future<SyntheticQueueRecord> enqueue(
     SyntheticVerificationResult result, {
@@ -39,12 +51,20 @@ class MemoryJournal implements SyntheticJournal {
         return SyntheticQueueRecord.fromMap(row);
       }
     }
+    return _insert(result.eventId, result.finishedAt, location);
+  }
+
+  SyntheticQueueRecord _insert(
+    String sourceId,
+    DateTime activatedAt, [
+    SyntheticLocationFixture? location,
+  ]) {
     final id = newSyntheticUuid();
     final row = <String, Object?>{
-      'source_event_id': result.eventId,
+      'source_event_id': sourceId,
       'client_event_id': id,
       'idempotency_key': newSyntheticUuid(),
-      'activated_at': '2026-01-01T00:00:00.000Z',
+      'activated_at': activatedAt.toUtc().toIso8601String(),
       'status': 'queued',
       'attempts': 0,
       'next_attempt_at': 0,
@@ -239,6 +259,212 @@ SyntheticVerificationResult result(
 );
 
 void main() {
+  test('manual activation is durable before any attempt and recovers the same identity', () async {
+    final journal = MemoryJournal();
+    final sent = <SyntheticQueueRecord>[];
+    SyntheticQueueEngine restart() => SyntheticQueueEngine(
+      ownerUid: 'owner',
+      journal: journal,
+      session: ({forceRefresh = false}) async => session('owner'),
+      now: () => DateTime.utc(2026, 12, 30),
+      transport: FakeTransport((record, _) async {
+        expect((await journal.list()).single.status, 'submitting');
+        sent.add(record);
+        return SyntheticResponse(
+          'test',
+          record.resolveRequested ? 'resolved' : 'active',
+        );
+      }),
+    );
+    final offline = restart();
+    final first = await offline.activateManualTest();
+    expect(first.isManual, isTrue);
+    expect(first.location, isNull);
+    expect(first.activatedAt, '2026-12-30T00:00:00.000Z');
+    expect(sent, isEmpty);
+    await journal.prepareSubmission(first.clientEventId, 0);
+    offline.interrupt();
+    final restored = restart();
+    await restored.pauseForOffline();
+    final repeat = await restored.activateManualTest();
+    expect(repeat.clientEventId, first.clientEventId);
+    expect(repeat.idempotencyKey, first.idempotencyKey);
+    expect(repeat.status, 'queued');
+    await restored.requestResolution(first.clientEventId);
+    expect(
+      testRequestStatus((await journal.list()).single),
+      contains('Resolution pending'),
+    );
+    expect(
+      (await restored.activateManualTest()).idempotencyKey,
+      first.idempotencyKey,
+    );
+    await restored.resume();
+    expect(sent.single.resolveRequested, isTrue);
+    expect(sent.single.idempotencyKey, first.idempotencyKey);
+    expect((await journal.list()).single.status, 'resolved');
+    await restored.pauseForOffline();
+    expect(
+      (await restored.activateManualTest()).clientEventId,
+      isNot(first.clientEventId),
+    );
+    restored.interrupt();
+  });
+
+  test('manual test rejects changed owners, retries an outage and resolves the accepted event', () async {
+    final journal = MemoryJournal();
+    final sent = <SyntheticQueueRecord>[];
+    var uid = 'other';
+    var clock = DateTime.utc(2026);
+    final engine = SyntheticQueueEngine(
+      ownerUid: 'owner',
+      journal: journal,
+      session: ({forceRefresh = false}) async => session(uid),
+      now: () => clock,
+      transport: FakeTransport((record, _) async {
+        sent.add(record);
+        if (sent.length == 1) {
+          throw const SyntheticTransportFailure(
+            retryable: true,
+            retryAfter: Duration(seconds: 5),
+          );
+        }
+        return SyntheticResponse(
+          'test',
+          record.resolveRequested ? 'resolved' : 'active',
+        );
+      }),
+    );
+    await expectLater(engine.activateManualTest(), throwsStateError);
+    expect(journal.rows, isEmpty);
+    uid = 'owner';
+    final entry = await engine.activateManualTest();
+    await engine.runOnce();
+    expect((await journal.list()).single.status, 'retryScheduled');
+    clock = clock.add(const Duration(seconds: 6));
+    await engine.runOnce();
+    expect((await engine.activateManualTest()).status, 'serverAccepted');
+    await engine.requestResolution(entry.clientEventId);
+    await engine.runOnce();
+    expect((await journal.list()).single.status, 'resolved');
+    expect(sent.length, 3);
+    expect(sent.map((e) => e.idempotencyKey).toSet(), {entry.idempotencyKey});
+    engine.interrupt();
+  });
+
+  testWidgets(
+    'isolated dashboard cancels short, dragged and interrupted holds and blocks repeats',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final journal = MemoryJournal();
+      final engine = SyntheticQueueEngine(
+        ownerUid: 'owner',
+        journal: journal,
+        session: ({forceRefresh = false}) async => session('owner'),
+        transport: FakeTransport(
+          (_, _) async => throw StateError('Offline only'),
+        ),
+      );
+      var entries = <SyntheticQueueRecord>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: StatefulBuilder(
+              builder: (context, refresh) => DashboardHome.synthetic(
+                panel: ManualTestSos(
+                  engine: engine,
+                  entries: entries,
+                  busy: false,
+                  onSaved: () async {
+                    entries = await engine.visibleEntries();
+                    refresh(() {});
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text('TEST ONLY · No real alerts or location'),
+        findsOneWidget,
+      );
+      expect(find.text('Emergency contacts'), findsNothing);
+      final target = tester.getCenter(find.text('Hold 2 seconds · TEST SOS'));
+      final early = await tester.startGesture(target);
+      await tester.pump(const Duration(milliseconds: 1999));
+      expect(find.text('Release to cancel'), findsOneWidget);
+      await early.up();
+      await tester.pumpAndSettle();
+      final drag = await tester.startGesture(target);
+      await drag.moveBy(const Offset(30, 0));
+      await tester.pump(const Duration(seconds: 3));
+      await drag.up();
+      await tester.pumpAndSettle();
+      final interrupted = await tester.startGesture(target);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 3));
+      await interrupted.up();
+      await tester.pumpAndSettle();
+      expect(journal.rows, isEmpty);
+      for (var i = 0; i < 2; i++) {
+        final hold = await tester.startGesture(target);
+        await tester.pump(const Duration(seconds: 2));
+        await hold.up();
+        await tester.pumpAndSettle();
+      }
+      expect(entries.single.isManual, isTrue);
+      expect(find.text('Test SOS saved on this device.'), findsOneWidget);
+      expect(journal.rows.length, 1);
+      engine.interrupt();
+    },
+  );
+
+  testWidgets(
+    'accessible manual activation requires an explicit confirmation',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final journal = MemoryJournal();
+      final engine = SyntheticQueueEngine(
+        ownerUid: 'owner',
+        journal: journal,
+        session: ({forceRefresh = false}) async => session('owner'),
+        transport: FakeTransport(
+          (_, _) async => throw StateError('Offline only'),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ManualTestSos(
+              engine: engine,
+              entries: const [],
+              busy: false,
+              onSaved: () async {},
+            ),
+          ),
+        ),
+      );
+      for (final choice in ['Cancel', 'Confirm TEST SOS']) {
+        final control = tester.widget<Semantics>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.label == 'Manual TEST SOS',
+          ),
+        );
+        control.properties.onTap!();
+        await tester.pumpAndSettle();
+        expect(journal.rows, isEmpty);
+        await tester.tap(find.text(choice));
+        await tester.pumpAndSettle();
+      }
+      expect((await journal.list()).single.isManual, isTrue);
+      engine.interrupt();
+    },
+  );
+
   testWidgets(
     'a saved test incident needs an explicit action before another can be created',
     (tester) async {
