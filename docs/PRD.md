@@ -481,6 +481,24 @@ SafeGuard's initial goal is a demonstrable, secure and honest emergency communic
 
 Sections 1–26 describe the intended product. This section records what changed and what was verified. Follow the [continuity protocol](../AGENTS.md#mandatory-documentation-and-project-continuity) and add new dated entries above earlier ones. Use the [handover](PROJECT_HANDOVER.md#start-here) for the current continuation point and the [plan](DEVELOPMENT_PLAN.md#2-phase-roadmap) for phase scope.
 
+### 2026-12-31 — iOS stabilization · Task 1 · CHECKPOINT_APPROVED
+
+- **Scope and status** — The owner approved the feature branch checkpoint for the foreground wrapper, xcconfig, PRD and handover. The incremental Debug and focused compiler checks below stand. No tests were repeated for publication.
+- **Pending** — Clean builds, Release builds, end-to-end Flutter builds and physical-device verification of this configuration remain pending. All future iOS builds must use the [documented wrapper](PROJECT_HANDOVER.md#foreground-permission-build). Verify the feature branch checkpoint before handoff. Two peer reviews are required before merge. Await separate approval for Task 2.
+
+### 2026-12-31 — iOS stabilization · Task 1 · VERIFIED_LOCALLY
+
+- **Result** — One incremental Xcode 26.6 arm64 Debug build of the isolated Phase 14A target succeeded through the updated wrapper. Xcode read the repository xcconfig. The geolocator response contained the cached zero followed by the target-specific undefine and definition of one. None of the 58 other inspected response files had that macro. Two fresh Clang builds of the real permission handler with initial values zero and one both retained only When In Use. The Xcode object and final debug library also passed this check.
+- **Isolation** — Strict signature verification passed for the Shardul test identity and existing profile. The signed app used the test bundle and location entry point with no production Firebase plist, background location, Always permission or ATS exception. All 17 normal project, Firebase and dependency paths matched the baseline. No device installation or new runtime test.
+- **Limits and next action** — Xcode reused incremental products. The fresh checks compiled the plugin handler only. Clean full builds, Release, direct Xcode GUI builds and Flutter CLI end-to-end builds were not tested. Prior iPhone evidence remains separate. No application logic changed. Unrelated Flutter, API and emulator suites were deferred. See the [reproduction steps](PROJECT_HANDOVER.md#foreground-permission-build). Stop for owner review before Task 2 or any Git action.
+
+### 2026-12-31 — iOS stabilization · Task 1 · IN_PROGRESS
+
+- **Baseline and objective** — Phase 14A was pushed and verified at `e04973882c6c89722225d6c49d3182de14e83847`. Make the foreground-only geolocator setting repeatable after Swift Package Manager supplied a cached zero despite the wrapper environment flag.
+- **Plan before code** — First add a target-specific setting in `apps/mobile/ios/Flutter/ForegroundLocation.xcconfig` and load it from `apps/mobile/tool/ios_foreground.sh`. Preserve inherited flags, existing app targets, signing, Firebase configuration and the isolated test entry point.
+- **Pending checks and limits** — Check wrapper behavior, native compilation, effective flags, permission selectors, signed app contents and configuration parity. Use cached dependencies only. No installation on the phone, production access, certificate work or unrelated regressions. Stop after Task 1. Integrated device testing needs separate approval. Direct emulator authentication and later phases are deferred.
+- **Wrapper checkpoint** — Added a repository xcconfig with inherited compiler flags and a target-specific undefine/define for `geolocator_apple`. The wrapper now passes the config to Flutter or native xcodebuild and rejects conflicting overrides. Shell syntax and 12 isolated command tests passed. Next check the actual signed Debug build and compiled permissions.
+
 ### 2026-12-31 — Phase 14A · Feature branch checkpoint · OWNER_APPROVED
 
 - **Scope and approval** — The owner approved the eight Dart files and four documents for `feat: add foreground location tracking foundation` on `feat/safeguard-foundation`. Verified the GitHub identity and matching local and remote Phase 10 base `9755e9c57130eefd30c3b70fdad134cd24657e83`. Phase 10 passed the synthetic iPhone walkthrough, including offline resolution before first upload. Its recorded limits still apply.

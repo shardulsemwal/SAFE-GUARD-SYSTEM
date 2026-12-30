@@ -2,11 +2,11 @@
 
 ## Start here
 
-**2026-12-31 · Phase 14A · Owner-approved feature branch checkpoint.** The isolated iPhone walkthrough and automated checks passed. Read the [implementation and test record](PRD.md#27-development-progress-and-change-history) before continuing. No location sharing, guardian access, dispatch or background updates are enabled.
+**2026-12-31 · iOS stabilization · Task 1 checkpoint approved.** The foreground permission checkpoint follows Phase 14A at `e04973882c6c89722225d6c49d3182de14e83847`. See the [implementation and test record](PRD.md#27-development-progress-and-change-history). No location sharing, guardian access, dispatch or background updates are enabled.
 
 1. Read [AGENTS.md](../AGENTS.md), the full [PRD](PRD.md) including its [development history](PRD.md#27-development-progress-and-change-history), and this handover. Review the [plan](DEVELOPMENT_PLAN.md), [architecture](ARCHITECTURE.md), [schema](DATABASE_SCHEMA.md) and [API](API_DOCUMENTATION.md) for the task. The PRD governs product requirements.
 2. Run `git status --short --branch --untracked-files=all` and `git log -2 --format='%H %s'`. Inspect relevant diffs and preserve local work. Verify the remote separately before claiming synchronization.
-3. **Next action** — On the receiving machine, verify `feat: add foreground location tracking foundation` against the approved GitHub branch and confirm its parent is the Phase 10 checkpoint below. Keep the local helper and signing material off the transfer. Peer review remains required before merge. Wait for owner approval before further device work or a new phase.
+3. **Next action** — Verify the receiving checkout includes `fix: make iOS foreground permission configuration reproducible` and both build files. Keep the live-profile helper and signing material off the transfer. Two peer reviews remain required before merge. Await separate owner approval for Task 2, device installation or direct Auth emulator work.
 
 **Device state** — The installed test app now runs the Phase 14A location screen in the separate Phase 9/10 test bundle. It uses simulated sign-in and has no API or queue controls. It did not read or verify the earlier encrypted history. Phase 10 ended with five resolved cards and the owner forgot the pairing. See [the final counts](#phase-10-and-near-term-priorities) before interpreting that history in a fresh emulator.
 
@@ -73,7 +73,8 @@ apps/mobile/
   lib/features/monitoring/       # foreground sensor detection/replay
   lib/features/verification/     # countdown, feedback, result types
   lib/features/sos/              # synthetic journal, queue, UI bindings
-  tool/ios_foreground.sh         # sets iOS Always-permission bypass flag
+  tool/ios_foreground.sh         # applies foreground configuration to Flutter or xcodebuild
+  ios/Flutter/ForegroundLocation.xcconfig # geolocator-only compiler flags
   tool/phase9_device.dart        # combined Phase 9/10 isolated dashboard
   tool/foreground_location_device.dart # iOS location test with local simulated auth
   tool/synthetic_journal_probe.dart # synthetic native-storage probe
@@ -201,6 +202,27 @@ Close that dedicated PowerShell session after testing. The current iPhone test p
 3. The previously trusted development CA fingerprint begins `01:73:76:7A`; its recorded expiry is **31 December 2026 08:33:43 UTC**. The latest recorded server certificate expires **31 December 2026 08:32:43 UTC** and was issued for the Mac's then-current private IP. Both may be expired or mismatched by the next session. Verify the live chain, fingerprint, dates and current IP before use. The owner requires **separate approval before any certificate renewal, replacement, installation or new trust configuration**. Never generate a replacement CA silently.
 4. The Phase 9/10 test pairing was forgotten and its proxy and emulators stopped. The broker-based token test does **not** establish direct iOS Firebase Auth SDK emulator compatibility. The current location test uses the same separate app ID. The test provisioning profile checked for Phase 14A expires on 6 January 2027. Recheck signing before another run. A new device test, pairing, certificate action or change to the isolated harness needs the relevant owner approval.
 
+### Foreground permission build
+
+**Task 1, 31 December 2026.** Start in `apps/mobile` on the approved Mac with the existing signed test profile, resolved packages and matching Pods already available. Use the wrapper for both Flutter and native builds. It exports the SwiftPM flag and sets `XCODE_XCCONFIG_FILE` to the repository file. A conflicting override stops execution. Opening Xcode directly does not apply the wrapper.
+
+The isolated build below replaces the previous generated test target and Dart defines for this invocation only. It does not install or launch the app.
+
+```sh
+flag="$(printf %s SAFEGUARD_LOCATION_DEVICE_TEST=true | base64)"
+sh tool/ios_foreground.sh xcodebuild \
+  -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
+  -sdk iphoneos -destination 'generic/platform=iOS' \
+  -disableAutomaticPackageResolution -skipPackageUpdates \
+  "BUILD_DIR=$PWD/build/ios" FLUTTER_TARGET=tool/foreground_location_device.dart \
+  "DART_DEFINES=$flag" EXCLUDED_SOURCE_FILE_NAMES=GoogleService-Info.plist \
+  SAFEGUARD_IOS_BUNDLE_IDENTIFIER=com.shardulsemwal.safeguard.phase9test build
+```
+
+Shell syntax and 12 wrapper checks passed. One incremental Xcode Debug build succeeded. Fresh arm64 permission-handler compilations with both initial macro values passed. Verified the geolocator flags, When In Use selector, absence of Always selectors and signed test app isolation. All 17 baseline paths matched.
+
+**All future iOS builds must use `sh tool/ios_foreground.sh` from `apps/mobile`.** Clean builds, Release builds, end-to-end Flutter builds and physical-device verification of this configuration remain pending. The prior iPhone walkthrough used the temporary override. Windows cannot repeat these native checks.
+
 ## Evidence and limitations
 
 **Phase 14A, 30–31 December 2026.** Formatting, analysis and all 89 Flutter tests passed. The isolated iPhone 13 app launched with no automatic permission prompt. The owner confirmed advancing capture time, estimated accuracy, approximate access, Stop and the one-time check. Denied access and disabled Location Services showed no prior reading. The Home Screen, screen lock and simulated sign-out cleared the visible fix without automatic restart. Staleness, timeout, delayed stream cleanup and conflicts with live monitoring were tested with fakes. This run did not exercise real authentication, the normal signed-in dashboard or Android hardware. The ten-second target is configurable and depends on available fixes.
@@ -211,7 +233,7 @@ Close that dedicated PowerShell session after testing. The current iPhone test p
 
 For a future approved device run use `tool/foreground_location_device.dart` in Debug only, with `SAFEGUARD_LOCATION_DEVICE_TEST=true`, the separately provisioned test ID and production Firebase plist excluded. No backend, pairing, ADC or real sign-in is needed. Keep this outside the normal target. Generated Flutter settings on this Mac still reference an older Phase 9 target. Select the intended entry point explicitly and inspect the signed bundle before installing any build.
 
-**Before the next iOS installation** — The temporary Xcode configuration supplied `-UBYPASS_PERMISSION_LOCATION_ALWAYS -DBYPASS_PERMISSION_LOCATION_ALWAYS=1` to `geolocator_apple` for one build invocation. The wrapper environment variable alone did not correct the cached compiler flags. Inspect the effective compiler arguments, permission handler object and final app binary. Confirm that the When In Use request is present, the Always request is absent and the app declares no background location mode. Verify the intended bundle ID, signing profile and Firebase file inclusion for that target. Stop if any check fails. A repeatable fix for cached builds remains open.
+**Before the next iOS installation** — The temporary Phase 14A configuration supplied `-UBYPASS_PERMISSION_LOCATION_ALWAYS -DBYPASS_PERMISSION_LOCATION_ALWAYS=1` to `geolocator_apple` for one invocation. Task 1 now applies those flags through the [repository wrapper](#foreground-permission-build). Inspect the effective compiler arguments, permission handler object and final app binary again. Confirm that the When In Use request is present, the Always request is absent and the app declares no background location mode. Verify the intended bundle ID, signing profile and Firebase file inclusion for that target. Stop if any check fails.
 
 **Phase 10, 2026-12-30.** Final formatter and analysis clean, 81 Flutter tests passed after correcting the accessibility test lifecycle. The mobile restart test uses a memory journal and a new engine instance. A separate in-memory SQLite check exercised the manual query. Neither verifies SQLCipher on the physical phone. Backend typecheck, scoped lint and formatting passed, 12 tests passed and 5 emulator cases were skipped in the ordinary run. The separate demo run passed 7 API tests and the rules script. See [PRD history](PRD.md#27-development-progress-and-change-history) for intermediate failures and corrections.
 

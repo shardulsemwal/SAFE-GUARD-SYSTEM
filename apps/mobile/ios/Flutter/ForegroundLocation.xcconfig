@@ -1,0 +1,5 @@
+// Keep the Runner build guard and geolocator's compiled permission path aligned.
+BYPASS_PERMISSION_LOCATION_ALWAYS = 1
+// Clear a cached SwiftPM definition only when compiling the geolocator target.
+SAFEGUARD_CFLAGS_geolocator_apple = -UBYPASS_PERMISSION_LOCATION_ALWAYS -DBYPASS_PERMISSION_LOCATION_ALWAYS=1
+OTHER_CFLAGS = $(inherited) $(SAFEGUARD_CFLAGS_$(TARGET_NAME))
