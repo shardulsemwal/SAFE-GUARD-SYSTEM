@@ -8,6 +8,8 @@ The plan preserves the PRD. Where it narrows optional P0 behavior—local backen
 
 ## 2. Phase roadmap
 
+**Checkpoint on 2026-12-30** — The workspaces exist and Phase 2 is partial. Phases 7–9 produced foreground and synthetic prototypes ahead of Phase 3. The owner approved Phase 10 manual TEST SOS integration and offline resilience in the isolated harness. Implementation is pending. Real manual SOS, consent, delivery and guardian workflows remain open. See the [PRD history](PRD.md#27-development-progress-and-change-history) and [handover status](PROJECT_HANDOVER.md#phase-status) before scheduling work. The table describes scope and exit criteria.
+
 | Phase | Scope | Exit evidence | Owner approval needed |
 |---|---|---|---|
 | 0. Documentation and decisions | Approve architecture, API, schema, team ownership and test posture | This documentation reviewed; no code/project files created | Package IDs, Firebase details, retention, SMTP, hosting, privacy decisions |
@@ -60,6 +62,7 @@ Phase 9 physical iPhone evidence: using a separate debug-only test app and demo 
 
 ## 5. Git collaboration
 
+- Follow the [mandatory continuity protocol](../AGENTS.md#mandatory-documentation-and-project-continuity). Include matching documentation in approved checkpoints. Each commit, push or merge requires project-owner approval.
 - Protect `main`; require passing checks and peer approval before squash merge.
 - Use short branches: `docs/*`, `feat/mobile-*`, `feat/backend-*`, `feat/firebase-*`, `feat/sensors-*`, `fix/*`.
 - Use Conventional Commits, focused pull requests, and clear PR descriptions including PRD requirement/acceptance criterion coverage.
@@ -75,7 +78,7 @@ Phase 9 physical iPhone evidence: using a separate debug-only test app and demo 
 | Android package ID, iOS bundle ID, minimum OS versions | 1 | IDs confirmed: `com.shardulsemwal.safeguard`; minimum OS versions pending |
 | Android release signing | Before Android release | Blocked: the release build currently uses the debug signing configuration. Owner-approved release signing must replace it before distribution; release signing remains unchanged during Google Sign-In testing. |
 | Contact management | 2 | Owner approved CRUD, unique normalized emails, shared-phone warnings and international E.164 syntax; consent/verification and messaging remain disabled pending separate approval. |
-| Email/password Firebase Auth availability | 2 | Enabled and confirmed by owner; feature implementation deferred |
+| Email/password Firebase Auth availability | 2 | Owner confirmed provider availability. Authentication is implemented with prior physical iPhone evidence. Contact consent remains pending. |
 | Firebase Emulator Suite | 1 | Local tooling only; no cloud change |
 | Gmail SMTP sender, verified account, app password, test-recipient allowlist | 4 | Pending owner approval; never commit credentials |
 | Android FCM configuration and registration compatibility | 6 | Pending owner approval and compatibility verification |

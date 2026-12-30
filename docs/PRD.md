@@ -476,3 +476,30 @@ Review current official documentation at implementation time; capabilities and p
 ## 26. Final product position
 
 SafeGuard's initial goal is a demonstrable, secure and honest emergency communication workflow: detect or manually activate, verify, persist, notify, acknowledge, track and resolve. Prioritize an end-to-end manual SOS and automatic email workflow on iOS before adding advanced detection or paid services. The product remains an academic prototype until independently validated and appropriately approved for broader use.
+
+## 27. Development progress and change history
+
+Sections 1–26 describe the intended product. This section records what changed and what was verified. Follow the [continuity protocol](../AGENTS.md#mandatory-documentation-and-project-continuity) and add new dated entries above earlier ones. Use the [handover](PROJECT_HANDOVER.md#start-here) for the current continuation point and the [plan](DEVELOPMENT_PLAN.md#2-phase-roadmap) for phase scope.
+
+### 2026-12-30 — After Phase 9 · Repository continuity
+
+- **Objective and changes** — Make work resumable across sessions. Added the mandatory workflow to `AGENTS.md`, this history to `docs/PRD.md`, a roadmap status note to `docs/DEVELOPMENT_PLAN.md` and current checkpoint and restart guidance to `docs/PROJECT_HANDOVER.md`.
+- **Decision** — Keep requirements stable, preserve dated evidence here and maintain one current handover. This separates intended behavior from verified results and avoids copying test logs. Handover commands now require an explicitly selected local account to keep personal addresses out of examples.
+- **Verification** — Git history and working tree checks, `git diff --check`, local Markdown links, checkpoint dates and zsh example syntax passed. The original PRD and contributor instructions were preserved byte for byte. PowerShell examples remain unverified. Application, emulator and device tests were skipped for this documentation-only task. No native builds ran.
+- **Status and limitations** — Owner approved the documentation checkpoint and synthetic Phase 10 implementation. The protocol now requires a written plan before code changes. The latest synthetic creation guard still needs a physical recheck. No new application behavior has been verified.
+- **Next** — Verify the documentation push, then record the [isolated Phase 10 plan](PROJECT_HANDOVER.md#phase-10-and-near-term-priorities) as `IN_PROGRESS` before editing application code.
+
+### 2026-12-24 to 2026-12-30 — Historical baseline through Phase 9
+
+This retrospective uses commit dates and the [recorded test evidence](PROJECT_HANDOVER.md#evidence-and-limitations). Commits establish changes. Test results below apply only to the recorded runs.
+
+| Date | Git evidence | Implemented scope and remaining limits |
+|---|---|---|
+| 2026-12-24 | `7b5a3bb`, `0f919ea` | Phases 1–2 established the mobile and API projects, Firebase authentication and protected profiles, then improved profile save feedback and navigation. |
+| 2026-12-29 | `faf4644`, `b3c2211`, `5edeab9` | Added Google sign-in and linking, dashboard navigation and contact management. Guardian invitations, verification and consent remain pending. |
+| 2026-12-30 | `fad03af`, `f15db92`, `c40b9a5` | Added foreground location status and the Phase 7–8 monitoring and verification prototypes. The countdown produces local results. Detection accuracy remains unvalidated. |
+| 2026-12-30 | `feaa6f9`, `a22d1ea` | Phase 9 added the encrypted synthetic queue, emulator API, reconciliation and mock outbox, followed by the handover. Isolation allowed recovery testing without notifying real recipients. |
+
+**Recorded evidence** — The handover reports 77 passing Flutter tests, 12 ordinary backend passes and 5 emulator cases skipped in that run. A separate emulator run passed 7 synthetic API tests and the Firestore rules suite. The physical iPhone walkthrough covered synthetic restart, retry and resolution. Two distinct events appeared for an unknown reason. The subsequent creation guard had automated coverage only. Real manual SOS and provider delivery remained pending.
+
+**Continuation at handover** — Obtain approval for offline resilience work and the targeted physical recheck. See the [phase evidence](DEVELOPMENT_PLAN.md#4-testing-strategy) for the test conditions.

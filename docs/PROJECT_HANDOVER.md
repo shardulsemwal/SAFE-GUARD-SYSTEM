@@ -1,13 +1,20 @@
 # SafeGuard project handover
 
-**Snapshot:** 30 December 2026. The owner's Mac is available only until tomorrow, 31 December; the exact handoff time is not confirmed. Recheck dates, device access, credentials, and repository state in the next session rather than assuming this snapshot is current.
-
 ## Start here
 
-- Read [`AGENTS.md`](../AGENTS.md), the unchanged [`PRD.md`](PRD.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md), [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md), and [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md). The PRD is the product source of truth; owner-approved prototype sequencing and deviations are recorded in the other documents.
-- Repository: `shardulsemwal/SAFE-GUARD-SYSTEM`; branch: `feat/safeguard-foundation`; last confirmed pushed checkpoint: `feaa6f9e48b7365579f899951070fb500b76e9f1` (`feat: add common SOS engine and offline queue`). Verify the remote before assuming it is still current. Do not push to `main` or merge automatically.
-- At handover, tracked files were clean and `services/api/scripts/live-profile-check.ts` was an **untracked local helper**, intentionally excluded from Git. It will not be present in a fresh clone. Preserve it on the Mac; do not commit or transfer it without an owner-approved sensitivity review.
-- The owner has **not approved Phase 10 implementation**. Present a phase-specific plan and obtain approval before starting it. This handover does not authorize cloud changes, installation, commits, or pushes.
+**2026-12-30 · After Phase 9 · Continuity protocol approved.** Phase 10 has not started. The owner reported Mac access through 31 December 2026 with no confirmed handoff time. Recheck access and dates before scheduling device work.
+
+1. Read [AGENTS.md](../AGENTS.md), the full [PRD](PRD.md) including its [development history](PRD.md#27-development-progress-and-change-history), and this handover. Review the [plan](DEVELOPMENT_PLAN.md), [architecture](ARCHITECTURE.md), [schema](DATABASE_SCHEMA.md) and [API](API_DOCUMENTATION.md) for the task. The PRD governs product requirements.
+2. Run `git status --short --branch --untracked-files=all` and `git log -2 --format='%H %s'`. Inspect relevant diffs and preserve local work. Verify the remote separately before claiming synchronization.
+3. **Next action** — Verify the owner-approved documentation checkpoint on GitHub, then write the [Phase 10 plan](#phase-10-and-near-term-priorities) in the PRD before implementation. Approval covers the documentation commit and push, synthetic Phase 10 development and combined iPhone test build. Any Phase 10 commit or push requires separate approval.
+
+### Checkpoint and local work
+
+- Repository `shardulsemwal/SAFE-GUARD-SYSTEM`, branch `feat/safeguard-foundation`. The last verified GitHub tip and local base for this documentation task were `a22d1ea41802ab6733fbb7a8e7a65c3e3115ef66` (handover), directly after `feaa6f9e48b7365579f899951070fb500b76e9f1` (Phase 9 queue). Recheck the actual HEAD each session.
+- At the start of this task tracked files were clean. The untracked helper `services/api/scripts/live-profile-check.ts` is intentionally local. Preserve it on the Mac and exclude it from commits and transfers pending owner-approved sensitivity review.
+- The [continuity entry](PRD.md#27-development-progress-and-change-history) lists the four documentation changes included in this checkpoint. No application code or dependency changes were made. No application tests or device checks were rerun for this entry.
+- **Environment blockers** — Prior local checks found that Git author and committer did not match Shardul, and the approved Firebase CLI account was secondary. Verify the approved identities before use. Do not rely on defaults or change global settings. The prior debug bundle showed a Shardul profile, but signing availability for another build is unconfirmed. Recheck disk space and [certificate validity](#iphone-and-mac-handoff).
+- At each meaningful checkpoint refresh this opening summary with the current state, remaining tests, blockers and next safe action. Keep dated changes in the PRD and preserve evidence below.
 
 ## Architecture and boundaries
 
@@ -81,7 +88,7 @@ The approved mobile package and normal iOS bundle identifier are `com.shardulsem
 
 ## Identities, configuration and approvals
 
-- Approved Google/Firebase and local Apple development identity: `shardulsemwal52@gmail.com`; approved GitHub account: `shardulsemwal`. **Never use Kunal-owned accounts or credentials**, even if the Mac username or other saved accounts suggest otherwise. Verify the active identity before authenticated work; do not remove another account's credentials or change global Git settings without approval.
+- Use only the previously owner-approved Shardul Google/Firebase account and Shardul Apple Personal Team. Confirm the exact account privately with the owner if uncertain. The approved GitHub account is `shardulsemwal`. **Never use Kunal-owned accounts or credentials**, even if the Mac username or other saved accounts suggest otherwise. Verify the active identity before authenticated work; do not remove another account's credentials or change global Git settings without approval.
 - Existing project only: `safeguard-f0806`. Email/password and Google provider were reported enabled; Android/iOS Firebase app registrations exist. Android debug fingerprints were approved; **release signing remains a blocker** because the current release configuration uses debug signing. Do not register release fingerprints or distribute a release until separately approved.
 - Temporary local project-owner ADC was approved only for controlled profile testing. Its current state must be verified without printing tokens. Do not use owner ADC for emulator tests, create service-account keys, or change IAM; revoke temporary authorization when no longer needed. Any new private credentials or permission changes need separate approval.
 - Keep phone OTP, Apple Sign-In, APNs/iOS remote push, automatic SMS, real alerts, background monitoring and paid services disabled unless specifically approved. Do not change billing, create Firebase resources, or deploy rules/indexes without approval.
@@ -115,6 +122,8 @@ cd ../..
 
 After separate approval on a fresh checkout, install the locked backend dependencies with `npm ci` in `services/api` and resolve Flutter dependencies with `flutter pub get` in `apps/mobile`. Do not run these merely to read the handover.
 
+For both shells, set `SAFEGUARD_FIREBASE_ACCOUNT` locally to the verified, owner-approved Shardul Firebase CLI account. Stop if it cannot be verified. Keep the value out of Git and shared output.
+
 For **synthetic tests only**, with the approved Firebase CLI account selected, the following starts and stops local emulators and runs API and rules tests. It uses a demo ID, explicit loopback hosts and a deliberately unusable ADC path; do not substitute the real project ID:
 
 ```sh
@@ -123,7 +132,7 @@ env SAFEGUARD_SYNTHETIC_ONLY=true GCLOUD_PROJECT=demo-safeguard-phase9 \
   FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
   FIRESTORE_EMULATOR_HOST=127.0.0.1:8089 \
   GOOGLE_APPLICATION_CREDENTIALS=/dev/null \
-  firebase --account shardulsemwal52@gmail.com --project demo-safeguard-phase9 \
+  firebase --account "${SAFEGUARD_FIREBASE_ACCOUNT:?Verify the approved Firebase CLI account first}" --project demo-safeguard-phase9 \
   emulators:exec --only auth,firestore \
   'npm --prefix services/api test -- test/synthetic_alerts.test.ts && cd services/api && node rules/firestore.rules.mjs'
 ```
@@ -157,13 +166,16 @@ Set-Location ../..
 The synthetic backend is separate from the normal production-connected backend. The following is a **proposed, not yet Windows-verified** emulator command. Run it in a dedicated PowerShell session after confirming the CLI and Java setup; the environment changes apply to that session. `NUL` is deliberately not a credential file: if a component unexpectedly tries to use ADC, it must fail rather than fall back to a real identity. Stop and investigate any failure rather than substituting real credentials.
 
 ```powershell
+if ([string]::IsNullOrWhiteSpace($env:SAFEGUARD_FIREBASE_ACCOUNT)) {
+  throw 'Verify the approved Firebase CLI account first'
+}
 $env:SAFEGUARD_SYNTHETIC_ONLY = 'true'
 $env:GCLOUD_PROJECT = 'demo-safeguard-phase9'
 $env:GOOGLE_CLOUD_PROJECT = 'demo-safeguard-phase9'
 $env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
 $env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8089'
 $env:GOOGLE_APPLICATION_CREDENTIALS = 'NUL'
-firebase --account shardulsemwal52@gmail.com --project demo-safeguard-phase9 `
+firebase --account "$env:SAFEGUARD_FIREBASE_ACCOUNT" --project demo-safeguard-phase9 `
   emulators:exec --only auth,firestore `
   'npm --prefix services/api test -- test/synthetic_alerts.test.ts && cd services/api && node rules/firestore.rules.mjs'
 ```
@@ -186,6 +198,8 @@ Close that dedicated PowerShell session after testing. The current iPhone test p
 
 ## Evidence and limitations
 
+The following results were recorded through Phase 9. Keep later runs dated and separate, including failed, skipped and pending checks.
+
 - Latest recorded automated run: Flutter analysis and **77 tests passed**; backend typecheck, lint and formatting passed, with **12 ordinary tests passed and 5 emulator tests skipped** in that ordinary run. A separate demo-emulator run passed **7 synthetic API tests** and the Firestore rules tests. Re-run appropriate checks after changes; these are recorded results, not a guarantee of the current environment.
 - Physical iPhone: real Firebase email/password and Google sign-in/linking, profile persistence, dashboard/contact synthetic CRUD, foreground location permissions, sensor availability and synthetic verification were previously confirmed. Phase 9 used a separate debug app and emulators: offline queue, force-close/relaunch, retry after an API outage, repeat-event check and resolution worked. No real SOS, email, SMS or push delivery was tested.
 - Two distinct synthetic incidents appeared during the Phase 9 walkthrough; their origin is unknown because temporary emulator data/action history was cleared. Separate completed presses of the original test-only creation button could have produced them. Retry and lifecycle handlers did not create new events in code review; a later repeat-event test added no third incident. The creation control was subsequently guarded and covered by automated unit/widget tests, **but that latest control change was not physically retested**.
@@ -193,6 +207,10 @@ Close that dedicated PowerShell session after testing. The current iPhone test p
 - Free storage was approximately 14 GiB after the last build and cleanup; check again before builds. Temporary emulator processes and pairing files were stopped/removed. Do not remove unrelated files, SDKs, virtual devices or credentials without approval.
 
 ## Phase 10 and near-term priorities
+
+**Approved scope, implementation pending.** Start by reviewing the creation guard in `apps/mobile/tool/phase9_device.dart` and its tests in `apps/mobile/test/synthetic_queue_engine_test.dart`. Add a press-and-hold manual **TEST SOS** to the existing dashboard in the isolated debug harness. Bypass sensor verification, reuse the existing owner-scoped encrypted journal and demo API, and preserve replay controls. Keep the normal app's SOS disabled. Real manual SOS remains Phase 3 work.
+
+**Pending checks** — Cover early release, interruption, one record per completed activation, repeat attempts, restart, outage and retry, and resolution before upload. With explicit device approval and confirmed signing and HTTPS trust, prioritize the physical iPhone recheck of the guard and recovery. Record the device and emulator results separately. If blocked, document the failed prerequisite and continue approved automated checks without changing trust or using production services.
 
 Phase 10 in `DEVELOPMENT_PLAN.md` is **offline and resilience**, not permission to enable production SOS. On explicit approval, define and test owner-isolated, restart-safe persistence; immutable event IDs/payloads and idempotency; offline resolution/reconciliation; network and permission failure UX; retry exhaustion and user retry; and lifecycle, clock, storage, key-loss and OS-execution limits. The approved Phase 9 synthetic policy uses an initial attempt plus up to eight automatic retries, exponential backoff with jitter, a 60-second scheduled-backoff cap while honoring a longer server `Retry-After`, and preserves exhausted entries as `Retry Needed`. Revalidate these decisions before applying them to real alerts. Use demo emulators and mock adapters; no real GPS or notification recipients.
 

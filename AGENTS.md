@@ -46,3 +46,42 @@
 ## Pending owner approvals
 
 SMTP sender and credentials, Gmail App Password handling, backend hosting/HTTPS, retention and deletion policy, privacy notices, minimum OS versions, emergency-call locale, real test recipients, and final countdown/reminder policies remain pending. Record approved decisions in the relevant documentation before implementing them.
+
+## Mandatory Documentation and Project Continuity
+
+These rules apply to every development session. Keep the project record in the repository so another contributor can resume without prior chats.
+
+### 1. Verify before starting
+
+- Read this file, [the full PRD](docs/PRD.md) including its development history, and [the handover](docs/PROJECT_HANDOVER.md) before each task. Consult the plan and relevant technical documents. Identify the current phase, approved scope, completed work, outstanding work and known limitations.
+- Run `git status --short --branch --untracked-files=all` and `git log -1 --format='%H %s'`. Inspect relevant staged and unstaged changes. Reconcile discrepancies with the handover before relying on it. Preserve unfinished and untracked work. Reuse existing functionality.
+
+### 2. Keep a development record in the PRD
+
+**Write-ahead documentation** — Before modifying application code, record the date, phase, `IN_PROGRESS` status, objective, plan, affected modules, constraints, pending tests and first action in the PRD history. Keep plans separate from results.
+
+After every meaningful implementation, bug fix, configuration change or technical decision, add a concise dated entry to [Development progress and change history](docs/PRD.md#27-development-progress-and-change-history). Update it incrementally at meaningful checkpoints. Preserve prior history and the original product requirements. Recording progress never authorizes a requirements change.
+
+Each entry must include the date and phase, objective, actual changes, affected files or modules, important decisions and reasons, test results (including failures, skips and pending checks), known limitations and unresolved issues, current status and the exact next step. Distinguish proposals, implementation and verified behavior. Identify the test environment and the evidence for historical claims.
+
+### 3. Keep supporting documents current
+
+Update each affected document alongside the work. Link to details instead of duplicating logs.
+
+- [Development plan](docs/DEVELOPMENT_PLAN.md) tracks phase completion and remaining roadmap.
+- [Architecture](docs/ARCHITECTURE.md) records design changes and rationale.
+- [API documentation](docs/API_DOCUMENTATION.md) records changed contracts and availability.
+- [Database schema](docs/DATABASE_SCHEMA.md) records data, index and security-rule changes.
+- [Project handover](docs/PROJECT_HANDOVER.md) gives the latest state, verified checkpoints, blockers, environment requirements and exact safe continuation instructions.
+
+### 4. Record interruptions
+
+If work is incomplete, a test fails, session capacity is running low or work must stop, update the PRD and handover before stopping. Identify modified files, partial results, unfinished functionality, blockers, remaining tests and the first safe action to resume. Preserve evidence of failures and later fixes. Never mark unverified functionality complete.
+
+### 5. Synchronize approved Git checkpoints
+
+Include relevant documentation with the corresponding implementation in each approved checkpoint. Verify the approved Shardul identities before authenticated work and Git attribution before committing. Do not commit, push or merge without explicit project-owner approval for the action. Keep credentials, tokens, private keys, pairing secrets, sensitive device details and real user data out of documentation, examples and logs.
+
+### 6. Definition of done
+
+A task is complete only when the approved work is implemented, relevant tests have run or are explicitly marked pending, the PRD accurately reflects the result, affected supporting documents are current and the exact next development step is recorded. Pending tests do not establish verification or waive the existing review and release requirements.
