@@ -2,11 +2,11 @@
 
 ## Start here
 
-**2026-12-31 · iOS stabilization · Reduced Task 2 physical checks passed.** The device used the Task 1 build from `22c957df379972a73489de7909a40740813438e7`, following Phase 14A at `e04973882c6c89722225d6c49d3182de14e83847`. Task 2 changed only this handover and the [PRD history](PRD.md#27-development-progress-and-change-history). No sharing, dispatch or background updates are enabled.
+**2026-12-31 · Mac-to-Windows handover · Checkpoint approved.** The verified transfer baseline is Reduced Task 2 at `2406518cebd2077ce66228d1ea9a44d5e3f955f7`. The physical iPhone checks used Task 1 build `22c957df379972a73489de7909a40740813438e7`, following Phase 14A at `e04973882c6c89722225d6c49d3182de14e83847`. See the [PRD history](PRD.md#27-development-progress-and-change-history). No sharing, dispatch or background updates are enabled.
 
 1. Read [AGENTS.md](../AGENTS.md), the full [PRD](PRD.md) including its [development history](PRD.md#27-development-progress-and-change-history), and this handover. Review the [plan](DEVELOPMENT_PLAN.md), [architecture](ARCHITECTURE.md), [schema](DATABASE_SCHEMA.md) and [API](API_DOCUMENTATION.md) for the task. The PRD governs product requirements.
 2. Run `git status --short --branch --untracked-files=all` and `git log -2 --format='%H %s'`. Inspect relevant diffs and preserve local work. Verify the remote separately before claiming synchronization.
-3. **Next action** — Verify the receiving checkout includes `docs: record physical iOS foreground permission verification` and both Task 1 build files. Keep the live-profile helper and signing material off the transfer. Two peer reviews remain required before merging the configuration. Await separate owner approval for further testing or development.
+3. **Next action** — Follow the [Windows steps](#windows--powershell) to verify the receiving checkout against the published handover hash. Use GitHub for transfer. Keep all local credentials and the live-profile helper on the Mac. [Cleanup](#mac-and-iphone-cleanup) and [Phase 11](#resume-phase-11-only-after-approval) each require separate approval. Two peer reviews remain required before merging configuration.
 
 **Device state** — The installed test app now runs the Phase 14A location screen in the separate Phase 9/10 test bundle. It uses simulated sign-in and has no API or queue controls. It did not read or verify the earlier encrypted history. Phase 10 ended with five resolved cards and the owner forgot the pairing. See [the final counts](#phase-10-and-near-term-priorities) before interpreting that history in a fresh emulator.
 
@@ -147,46 +147,123 @@ The ordinary backend `npm test` skips emulator-dependent cases unless their expl
 
 ### Windows / PowerShell
 
-Windows supports the Flutter/Dart, Node, Android and emulator work, subject to installing the relevant tools **after approval**. It cannot build, sign or run the iOS app; those steps require a Mac with Xcode. Windows setup and native SQLCipher recovery have not been verified for this project.
+**Windows setup is unverified.** These commands have not been run on Windows. Use a dedicated Shardul-owned Windows x64 session. Run each block separately and stop on errors. Get approval before installing tools, restoring packages, accepting licenses, authenticating, running tests or starting services. Do not bring over the Mac checkout, credentials, private URLs, pairing files, build caches or signing material.
+
+**1. Prepare tools.** Skip installed tools that already match. Use [Git for Windows](https://git-scm.com/download/win), [GitHub CLI](https://cli.github.com/), JDK 21, [Android Studio](https://developer.android.com/studio) with SDK Command-line Tools (latest), and optionally VS Code with Flutter and Dart. On an approved new machine with WinGet:
 
 ```powershell
-git status --short --branch
-git log -1 --format='%H %s'
-flutter --version
-node --version
-firebase --version
-
-Set-Location apps/mobile
-flutter analyze --no-pub
-flutter test --no-pub
-Set-Location ../..
-
-Set-Location services/api
-npm run typecheck
-npm run lint
-npm run format:check
-npm test
-Set-Location ../..
+winget install --exact --id Git.Git
+winget install --exact --id GitHub.cli
+winget install --exact --id EclipseAdoptium.Temurin.21.JDK
+winget install --exact --id Google.AndroidStudio
 ```
 
-The synthetic backend is separate from the normal production-connected backend. The following is a **proposed, not yet Windows-verified** emulator command. Run it in a dedicated PowerShell session after confirming the CLI and Java setup; the environment changes apply to that session. `NUL` is deliberately not a credential file: if a component unexpectedly tries to use ADC, it must fail rather than fall back to a real identity. Stop and investigate any failure rather than substituting real credentials.
+Use the matching official [Flutter SDK archive](https://docs.flutter.dev/install/archive) and [Node.js archive](https://nodejs.org/dist/v24.15.0/). The Mac had Flutter 3.50.3, Dart 3.14.3, Node 24.15.0 and npm 11.12.1. Verify downloads and save the Windows x64 ZIPs in Downloads under the names below. If an exact SDK is unavailable, stop for compatibility review. The mobile lock requires Flutter 3.47.0 or later and Dart 3.14.3 through Dart 3.x. No Node engine is pinned.
+
+Open a fresh PowerShell window. Use an empty, writable, short SDK path. Extract once. Do not overwrite existing installations.
 
 ```powershell
-if ([string]::IsNullOrWhiteSpace($env:SAFEGUARD_FIREBASE_ACCOUNT)) {
-  throw 'Verify the approved Firebase CLI account first'
-}
+$ErrorActionPreference = 'Stop'
+$dev = Join-Path $HOME 'dev'
+New-Item -ItemType Directory -Force -Path $dev | Out-Null
+Expand-Archive -LiteralPath "$HOME\Downloads\flutter_windows_3.50.3-stable.zip" -DestinationPath $dev
+Expand-Archive -LiteralPath "$HOME\Downloads\node-v24.15.0-win-x64.zip" -DestinationPath $dev
+```
+
+Set these variables **per session**. Adjust the SDK or JDK path to the actual installation. If multiple JDKs match, select the intended JDK 21 explicitly.
+
+```powershell
+$dev = Join-Path $HOME 'dev'
+$jdk = @(Get-ChildItem 'C:\Program Files\Eclipse Adoptium' -Directory -Filter 'jdk-21*')
+if ($jdk.Count -ne 1) { throw 'Confirm JDK 21 path' }
+$env:JAVA_HOME = $jdk[0].FullName
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:PATH = "$dev\flutter\bin;$dev\node-v24.15.0-win-x64;$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:PATH"
+git --version
+gh --version
+flutter --version
+dart --version
+node --version
+npm.cmd --version
+java -version
+```
+
+**2. Clone the approved branch.** On a fresh machine without a GitHub session, use `gh auth login --hostname github.com --git-protocol https --web` with Shardul only. Do not change another user's credentials or global helper. Existing sessions must match before use.
+
+```powershell
+if ((gh config get user --host github.com) -cne 'shardulsemwal') { throw 'Check active GitHub account' }
+if ((gh api --hostname github.com user --jq .login) -cne 'shardulsemwal') { throw 'Wrong GitHub identity' }
+$branch = 'feat/safeguard-foundation'
+$repo = Join-Path $dev 'SAFE-GUARD-SYSTEM'
+if (Test-Path $repo) { throw 'Existing checkout: inspect it without overwriting' }
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' clone --single-branch --branch $branch https://github.com/shardulsemwal/SAFE-GUARD-SYSTEM.git $repo
+if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
+Set-Location $repo
+git merge-base --is-ancestor 2406518cebd2077ce66228d1ea9a44d5e3f955f7 HEAD
+if ($LASTEXITCODE -ne 0) { throw 'Missing verified iOS baseline' }
+if ((git branch --show-current) -ne $branch) { throw 'Wrong branch' }
+if ((git rev-parse HEAD) -ne (git rev-parse "origin/$branch")) { throw 'Check remote branch' }
+git log -2 --format='%H %s'
+git status --short --branch --untracked-files=all
+```
+
+Compare HEAD to the owner's final handover hash. If later commits exist, confirm the handover is an ancestor before proceeding. Preserve any local changes. Verify approved attribution again before a separately authorized commit.
+
+**3. Restore the locked environment after approval.** Use Android Studio's SDK Manager or the [sdkmanager](https://developer.android.com/tools/sdkmanager) command below. The Mac build used platforms 34, 35 and 36 plus CMake 3.22.1. Flutter selects compile SDK 36 and NDK 28.2.13676358. Java/Kotlin target 17. Review licenses interactively. Follow [Flutter Android setup](https://docs.flutter.dev/platform-integration/android/setup) if doctor reports missing tools or Windows symlink support.
+
+```powershell
+Set-Location $repo
+sdkmanager.bat 'platform-tools' 'platforms;android-34' 'platforms;android-35' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+flutter doctor --android-licenses
+flutter doctor -v
+Set-Location apps/mobile
+flutter pub get --enforce-lockfile
+if ($LASTEXITCODE -ne 0) { throw 'Review locked Flutter dependencies' }
+Set-Location ..\..\services\api
+npm.cmd ci
+if ($LASTEXITCODE -ne 0) { throw 'Review locked API dependencies' }
+Set-Location $repo
+git status --short --branch
+```
+
+Stop on unexplained lockfile changes. Do not run `flutter create`, `firebase init` or `flutterfire configure`. The tracked Firebase client files belong to the existing project. Keep all normal cloud access off for synthetic work. No real `API_BASE_URL`, ADC, service-account JSON or private environment file is needed for baseline tests. The normal app initializes production Firebase, so do not launch it for synthetic verification.
+
+**4. After approval, establish a Windows baseline from the repository root.** Record any failures, skipped cases and tool versions separately from the Mac evidence.
+
+```powershell
+Set-Location "$repo\apps\mobile"
+flutter analyze --no-pub
+flutter test --no-pub
+Set-Location "$repo\services\api"
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run format:check
+npm.cmd test
+Set-Location $repo
+```
+
+For the existing [Firebase Emulator Suite](https://firebase.google.com/docs/emulator-suite/install_and_configure) only, the Mac used Firebase CLI 14.4.0. If approved and missing, install once with `npm.cmd install --global firebase-tools@14.4.0`. In a dedicated PowerShell session with the above paths and repository root, use `firebase.cmd login` only for the approved Shardul account if needed. Confirm it privately with `firebase.cmd login:list`. Use the demo ID and loopback only. `NUL` is an unverified Windows substitute for the invalid ADC path. Stop on any credential lookup or non-demo target. Never substitute a working credential.
+
+```powershell
+$env:SAFEGUARD_FIREBASE_ACCOUNT = Read-Host 'Verified Shardul Firebase CLI account'
+if ([string]::IsNullOrWhiteSpace($env:SAFEGUARD_FIREBASE_ACCOUNT)) { throw 'Missing CLI account' }
 $env:SAFEGUARD_SYNTHETIC_ONLY = 'true'
 $env:GCLOUD_PROJECT = 'demo-safeguard-phase9'
 $env:GOOGLE_CLOUD_PROJECT = 'demo-safeguard-phase9'
 $env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
 $env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8089'
 $env:GOOGLE_APPLICATION_CREDENTIALS = 'NUL'
-firebase --account "$env:SAFEGUARD_FIREBASE_ACCOUNT" --project demo-safeguard-phase9 `
-  emulators:exec --only auth,firestore `
-  'npm --prefix services/api test -- test/synthetic_alerts.test.ts && cd services/api && node rules/firestore.rules.mjs'
+firebase.cmd --account "$env:SAFEGUARD_FIREBASE_ACCOUNT" --project demo-safeguard-phase9 emulators:exec --only auth,firestore 'npm.cmd --prefix services/api test -- test/synthetic_alerts.test.ts && cd services/api && node rules/firestore.rules.mjs'
 ```
 
-Close that dedicated PowerShell session after testing. The current iPhone test proxy explicitly expects the Unix `/dev/null` guard and is **not Windows-compatible as written**; do not weaken that guard to make it run. The normal `npm run dev` uses the real project and requires an owner-approved live-test identity.
+Close the dedicated shell afterward. The iPhone broker requires the Unix `/dev/null` guard and is not Windows-compatible as written. Preserve that guard. Do not use `npm run dev` for synthetic work.
+
+### Resume Phase 11 only after approval
+
+1. Confirm owner approval for [Phase 11 hardening and MVP review](DEVELOPMENT_PLAN.md#2-phase-roadmap). Read the continuity protocol, current history and handover. Check status and HEAD. Record the approved objective, first action and pending tests in PRD §27 before implementation.
+2. Start with an evidence matrix for AC-01 through AC-15 in PRD §18. Separate physical, mock, emulator and pending results. Identify gaps in access control, consent, local recovery, privacy, delivery and platform coverage. Phase 11 does not authorize completing deferred product features.
+3. On Windows, verify toolchain and locked dependencies, then run only approved baseline checks above. Plan Android device testing, security review, performance and battery observations and a synthetic demo rehearsal. Keep production SOS and delivery disabled. Track the Android release-signing blocker.
+4. Keep iOS builds, Apple signing, physical integrated dashboard and monitoring conflicts, and direct iOS Auth emulator compatibility for a future Mac session. Document results and open issues before requesting review. Do not mark the MVP ready or publish without approval.
 
 ## iPhone and Mac handoff
 
@@ -251,6 +328,31 @@ The following results were recorded through Phase 9. Keep later runs dated and s
 - Native iOS/Android emulator probes covered encrypted reopening, wrong/missing-key rejection, rollback and owner isolation after process termination. They do not prove survival of sudden power loss or termination during an in-progress write. Do not claim real incident readiness from synthetic tests. Queue retries occur only while the OS permits execution; force-stop/background behavior and offline resolution need continued testing.
 - The original Phase 9 run reported about 14 GiB free after cleanup. Recheck space before building. Preserve unrelated files, SDKs, virtual devices and credentials.
 
+## Mac and iPhone cleanup
+
+**Read-only snapshot, 31 December 2026 at 00:51 IST.** No TCP listeners on 3000, 3001, 4000, 4400, 4500, 8089, 8443, 8444 or 9099. No matching SafeGuard API, proxy, Flutter test or emulator processes. This describes the Mac at inspection time. Phone state below is from the last walkthrough. No files, accounts, credentials, certificates or settings were changed.
+
+**Inventory for owner review only.** No cleanup is authorized. Never copy these artifacts to Windows or Git.
+
+| Location | Remaining items |
+|---|---|
+| Working copy | Untracked `services/api/scripts/live-profile-check.ts`. Preserve it. Five ignored diagnostic logs spanning the root, `services/api` and `apps/mobile` (`firebase-debug.log` and/or `firestore-debug.log`). |
+| Local build outputs | Both `Debug-iphoneos` and `iphoneos` Runner bundles under `apps/mobile/build/ios`, Flutter build cache, generated Xcode settings, Pods, Android local settings, API dependencies and one SafeGuard Xcode DerivedData folder. Do not assume older outputs match HEAD. |
+| Mac temporary storage | One `/private/tmp/safeguard-walkthrough.*` folder with two emulator logs, a check script and two metadata files. Treat all as sensitive. The separate Task 2 launch copy was already removed. |
+| Local development TLS | Existing SafeGuard CA and three server certificates outside Git. Two leaves were already expired at preflight. See [expiry and trust requirements](#iphone-and-mac-handoff). Keep any private material on the originating machine pending owner review. |
+| iPhone 13 | Separate test app last ran the location screen. Phase 10 pairing was forgotten. Earlier synthetic queue data may remain. The location build did not verify or erase it. |
+
+### Personal accounts and credentials
+
+Use this checklist **only after separate owner approval for each cleanup action**. Identify Shardul's exact session or item privately first. If ownership is uncertain, stop. Preserve Kunal's files, accounts, credentials, Git defaults, browser profiles, SDKs, virtual devices and system settings.
+
+- [ ] Confirm the approved handover commit is accessible on Windows before retiring anything. Do not delete the Mac checkout, helper or shared caches. Review only the listed SafeGuard artifacts individually.
+- [ ] Review Shardul's GitHub CLI, Git credential helper, VS Code, Codex and browser sessions. Sign out only the approved identity where requested. Avoid global logout, clearing browser data or resetting Keychain.
+- [ ] Treat Firebase CLI, gcloud CLI and Application Default Credentials as separate sessions. Confirm ownership before any targeted sign-out or ADC revocation. Review Shardul's downloaded Desktop OAuth client and any copies separately. Never print credentials or transfer them. No cloud client deletion, IAM change or project removal.
+- [ ] Review only Shardul's Xcode Apple account, Personal Team profiles and development signing identity. Removing an account, deleting a local key and revoking a certificate are separate decisions. Preserve all other teams and identities.
+- [ ] On the iPhone, distinguish the test bundle from normal SafeGuard before any action. Confirm test history can be discarded before removing the test app. App removal alone does not establish Keychain cleanup. Review any normal-app sign-out separately.
+- [ ] If private HTTPS is retired, match the exact approved CA fingerprint privately. Obtain approval before disabling its iPhone trust, removing the profile or removing any Mac certificate or key. Leave unrelated trust entries and device settings untouched.
+
 ## Phase 10 and near-term priorities
 
 **Historical Phase 10 build** — The combined test used `tool/phase9_device.dart`, the separate bundle, Phase 9 flag, approved private HTTPS endpoint and exclusion of `GoogleService-Info.plist`. Phase 14A reused the generated Debug output path. Check the signed kernel and entry point before reusing any artifact. No provisioning or trust changes were made.
@@ -267,12 +369,6 @@ The three records had one idempotency record and one event index each. No locati
 
 The Phase 9 retry policy remains one initial attempt plus up to eight automatic retries with jitter, a 60-second backoff cap and longer server retry delays honored. Exhaustion leaves **Retry Needed**. Real alerts, real retry policy, clock and key-loss resilience beyond automated coverage and unrestricted OS execution remain outside this verification.
 
-Before Mac access ends, in priority order:
-
-1. Preserve access to the pushed checkpoint and this handover; confirm the approved GitHub identity, team access, and a safe handoff path. Do not copy private credentials, certificates or signing material into Git or another account.
-2. Keep the physical results with the checkpoint. Recheck signing and provisioning if the phone needs a future build. Reuse the existing signed artifact only if its identity, source and endpoint still match.
-3. Confirm the exact Mac-access cutoff and certificate expiry. If a test needs a renewed leaf or a replacement CA/device trust, request the specific approval first. Windows cannot replace Xcode/iPhone signing or native iOS verification.
-4. Prepare a Windows/Android and emulator continuation plan, check SDK/tool availability, and arrange an Android physical device for FCM and platform-specific tests. Do not install dependencies or enable FCM without approval.
-5. Review the remaining resilience gaps with the owner. Real P0 manual SOS, consent, email, guardian access and Android FCM remain separately gated. Public deployment, costs, provider configuration and real-recipient tests require separate decisions.
+Mac access ends 31 December 2026. Preserve the evidence and verify the transferred branch before any separately approved cleanup. Real P0 manual SOS, consent, email, guardian access and Android FCM remain separately gated. Public deployment, costs, provider configuration and real-recipient tests require separate decisions.
 
 For a four-person team, assign mobile, backend, Firebase/security, and sensors/reliability owners; use small branches and focused pull requests. Require passing applicable checks and **two peer reviewers** for authorization, Firestore rules, secrets/configuration and notification semantics. Never merge to `main`, deploy rules, activate real dispatch, or start a later phase without owner approval.

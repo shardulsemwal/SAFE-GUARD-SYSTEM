@@ -481,6 +481,16 @@ SafeGuard's initial goal is a demonstrable, secure and honest emergency communic
 
 Sections 1–26 describe the intended product. This section records what changed and what was verified. Follow the [continuity protocol](../AGENTS.md#mandatory-documentation-and-project-continuity) and add new dated entries above earlier ones. Use the [handover](PROJECT_HANDOVER.md#start-here) for the current continuation point and the [plan](DEVELOPMENT_PLAN.md#2-phase-roadmap) for phase scope.
 
+### 2026-12-31 — Mac-to-Windows handover · CHECKPOINT_APPROVED
+
+- **Result** — Updated only this history and the [handover](PROJECT_HANDOVER.md#start-here). Recorded checkpoint evidence, Windows prerequisites, PowerShell clone and setup instructions, Phase 11 review scope, deferred iOS work and separate Mac, phone and account cleanup checklists. The Mac inventory below is a point-in-time observation.
+- **Limits and next action** — Windows setup is unverified. No Windows command, build or test was run. No services started, credentials revoked, certificates removed or files deleted. Preserve the Mac owner's accounts and settings. The owner approved only the two-file documentation checkpoint. Verify the published hash on Windows. Cleanup, dependency installation and Phase 11 require separate approval.
+
+### 2026-12-31 — Mac-to-Windows handover · IN_PROGRESS
+
+- **Objective and scope** — Prepare the PRD and handover only, starting from verified Reduced Task 2 checkpoint `2406518cebd2077ce66228d1ea9a44d5e3f955f7`. First inspect known local service ports and remaining SafeGuard artifacts without reading private material. Record Windows setup, verification boundaries, Phase 11 entry conditions and owner-specific cleanup. No deletion, revocation, installation, build, test, configuration change or feature work. Windows execution remains pending.
+- **Read-only Mac check, 00:51 IST** — No listeners on the nine checked development ports or matching SafeGuard API, proxy, Flutter test or emulator processes. Retained builds, logs, test files and TLS material are inventoried in the [handover](PROJECT_HANDOVER.md#mac-and-iphone-cleanup). No secrets inspected or cleanup performed. Next document the Windows transfer and review gates.
+
 ### 2026-12-31 — iOS stabilization · Reduced Task 2 · PHYSICAL_CHECKS_PASSED
 
 - **Physical iPhone 13 evidence** — Used the documented wrapper to install and launch the verified, prebuilt Task 1 Debug output without rebuilding. The owner saw a fresh foreground permission prompt, allowed While Using, started tracking and confirmed Stop cleared capture time and accuracy. Home Screen and screen lock each stopped updates, cleared details and required manual restart. With access set to Never, Start showed denied or restricted with no old details.
