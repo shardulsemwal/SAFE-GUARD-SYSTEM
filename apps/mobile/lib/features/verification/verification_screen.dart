@@ -103,13 +103,41 @@ class EmergencyVerificationScreen extends ConsumerWidget {
                           ),
                         ] else ...[
                           const SizedBox(height: 20),
+                          if (controller.saveStatus ==
+                              SyntheticSaveStatus.saving)
+                            const Text(
+                              'Saving synthetic test incident…',
+                              textAlign: TextAlign.center,
+                            ),
+                          if (controller.saveStatus ==
+                              SyntheticSaveStatus.saved)
+                            const Text(
+                              'Synthetic test incident saved locally.',
+                              textAlign: TextAlign.center,
+                            ),
+                          if (controller.saveStatus ==
+                              SyntheticSaveStatus.failed)
+                            const Text(
+                              'Could not save the synthetic test incident.',
+                              textAlign: TextAlign.center,
+                            ),
+                          if (controller.saveStatus ==
+                              SyntheticSaveStatus.failed)
+                            TextButton(
+                              onPressed: controller.retrySyntheticSave,
+                              child: const Text('Retry saving'),
+                            ),
                           const Text(
                             'No alert was sent. Monitoring has stopped; start it again from Home when you are ready.',
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 24),
                           FilledButton(
-                            onPressed: controller.dismiss,
+                            onPressed:
+                                controller.saveStatus ==
+                                    SyntheticSaveStatus.saving
+                                ? null
+                                : controller.dismiss,
                             child: const Text('Return to Home'),
                           ),
                         ],

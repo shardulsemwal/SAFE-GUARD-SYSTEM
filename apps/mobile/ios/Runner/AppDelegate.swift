@@ -29,6 +29,22 @@ import CoreHaptics
         result(FlutterMethodNotImplemented)
       }
     }
+    let queueChannel = FlutterMethodChannel(name: "safeguard/synthetic_queue", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    queueChannel.setMethodCallHandler { call, result in
+      guard call.method == "excludeFromBackup", let path = call.arguments as? String else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      do {
+        var url = URL(fileURLWithPath: path, isDirectory: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try url.setResourceValues(values)
+        result(nil)
+      } catch {
+        result(FlutterError(code: "STORAGE_UNAVAILABLE", message: "Unable to protect test queue", details: nil))
+      }
+    }
   }
 
   private func startVerificationFeedback() {

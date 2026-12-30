@@ -26,6 +26,24 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safeguard/synthetic_queue")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "flushKeyStore" -> {
+                        // This barrier is tied to flutter_secure_storage 11.2.0's
+                        // dedicated namespace. commit waits for earlier apply writes.
+                        val namespace = "safeguard_synthetic_queue"
+                        val names = listOf(namespace, "FlutterSecureKeyStorage:$namespace",
+                            "FlutterSecureStorageConfiguration:$namespace")
+                        val committed = names.all { name ->
+                            getSharedPreferences(name, Context.MODE_PRIVATE).edit().commit()
+                        }
+                        if (committed) result.success(null)
+                        else result.error("STORAGE_UNAVAILABLE", "Secure key persistence failed", null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safeguard/verification_feedback")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="database" path="safeguard_synthetic/" />
+    <exclude domain="sharedpref" path="safeguard_synthetic_queue.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage:safeguard_synthetic_queue.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration:safeguard_synthetic_queue.xml" />
+</full-backup-content>

@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/data/auth_repository.dart';
 import '../monitoring/detection_engine.dart';
+import '../sos/synthetic_queue_engine.dart';
 
 enum VerificationOutcome { safe, helpRequested, expired, interrupted }
+
+enum SyntheticSaveStatus { unavailable, saving, saved, failed }
 
 sealed class VerificationResult {
   const VerificationResult._({
@@ -72,11 +76,23 @@ final verificationFeedbackProvider = Provider<VerificationFeedback>(
   (ref) => NativeVerificationFeedback(),
 );
 
+// Only a separately configured debug/emulator harness may override this.
+final syntheticResultSinkProvider =
+    Provider<Future<void> Function(SyntheticVerificationResult)?>((ref) {
+      if (!kDebugMode) return null;
+      final engine = ref.watch(syntheticQueueEngineProvider);
+      if (engine == null) return null;
+      return (result) async {
+        await engine.accept(result);
+      };
+    });
+
 class VerificationController extends ChangeNotifier
     with WidgetsBindingObserver {
   VerificationController({
     required this.feedback,
     this.duration = const Duration(seconds: 5),
+    this.syntheticResultSink,
     Duration Function()? monotonicNow,
   }) : assert(duration > Duration.zero) {
     final stopwatch = Stopwatch()..start();
@@ -84,10 +100,12 @@ class VerificationController extends ChangeNotifier
     WidgetsBinding.instance.addObserver(this);
   }
   final VerificationFeedback feedback;
+  final Future<void> Function(SyntheticVerificationResult)? syntheticResultSink;
   final Duration duration;
   late final Duration Function() _now;
   PotentialAccidentEvent? event;
   VerificationResult? result;
+  SyntheticSaveStatus saveStatus = SyntheticSaveStatus.unavailable;
   Duration? _deadline;
   Timer? _timer;
   Timer? _deadlineTimer;
@@ -116,6 +134,7 @@ class VerificationController extends ChangeNotifier
     _seen.add(candidate.id);
     event = candidate;
     result = null;
+    saveStatus = SyntheticSaveStatus.unavailable;
     _deadline = _now() + duration;
     unawaited(feedback.start().catchError((Object _) {}));
     _deadlineTimer = Timer(duration, refresh);
@@ -164,7 +183,44 @@ class VerificationController extends ChangeNotifier
             outcome: outcome,
             finishedAt: finishedAt,
           );
+    final completed = result;
+    if (kDebugMode &&
+        completed is SyntheticVerificationResult &&
+        (outcome == VerificationOutcome.expired ||
+            outcome == VerificationOutcome.helpRequested) &&
+        syntheticResultSink != null) {
+      saveStatus = SyntheticSaveStatus.saving;
+      unawaited(_save(completed));
+    }
     notifyListeners();
+  }
+
+  Future<void> _save(SyntheticVerificationResult completed) async {
+    try {
+      await syntheticResultSink!(completed);
+      if (!_disposed && identical(result, completed)) {
+        saveStatus = SyntheticSaveStatus.saved;
+        notifyListeners();
+      }
+    } catch (_) {
+      if (!_disposed && identical(result, completed)) {
+        saveStatus = SyntheticSaveStatus.failed;
+        notifyListeners();
+      }
+    }
+  }
+
+  void retrySyntheticSave() {
+    final completed = result;
+    if (_disposed ||
+        saveStatus != SyntheticSaveStatus.failed ||
+        completed is! SyntheticVerificationResult ||
+        syntheticResultSink == null) {
+      return;
+    }
+    saveStatus = SyntheticSaveStatus.saving;
+    notifyListeners();
+    unawaited(_save(completed));
   }
 
   void interrupt() {
@@ -175,6 +231,7 @@ class VerificationController extends ChangeNotifier
     if (counting || _disposed) return;
     event = null;
     result = null;
+    saveStatus = SyntheticSaveStatus.unavailable;
     _deadline = null;
     notifyListeners();
   }
@@ -204,6 +261,7 @@ class VerificationController extends ChangeNotifier
 final verificationControllerProvider = Provider<VerificationController>((ref) {
   final controller = VerificationController(
     feedback: ref.watch(verificationFeedbackProvider),
+    syntheticResultSink: ref.watch(syntheticResultSinkProvider),
   );
   ref.listen(authSessionProvider, (_, next) {
     if (next.hasValue && next.value == null) controller.signOut();

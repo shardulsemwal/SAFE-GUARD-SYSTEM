@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,8 @@ import '../features/shell/presentation/dashboard_shell.dart';
 import '../features/shell/presentation/firebase_initialization_screens.dart';
 import '../features/verification/verification_controller.dart';
 import '../features/verification/verification_screen.dart';
+import '../features/sos/synthetic_queue_engine.dart';
+import '../features/sos/synthetic_queue_widgets.dart';
 
 String? authRedirect(String path, AuthSession? session) {
   final public = path == '/login' || path == '/register' || path == '/reset';
@@ -159,12 +162,18 @@ class SafeGuardApp extends ConsumerWidget {
               ),
             ),
           ),
-          data: (_) => MaterialApp.router(
-            title: 'SafeGuard',
-            debugShowCheckedModeBanner: false,
-            theme: theme,
-            routerConfig: ref.watch(routerProvider),
-          ),
+          data: (_) {
+            final application = MaterialApp.router(
+              title: 'SafeGuard',
+              debugShowCheckedModeBanner: false,
+              theme: theme,
+              routerConfig: ref.watch(routerProvider),
+            );
+            final engine = ref.watch(syntheticQueueEngineProvider);
+            return kDebugMode && engine != null
+                ? SyntheticQueueBinding(engine: engine, child: application)
+                : application;
+          },
         );
       },
     );

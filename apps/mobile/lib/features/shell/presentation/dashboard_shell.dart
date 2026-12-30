@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../location/location_card.dart';
 import '../../monitoring/monitoring_card.dart';
+import '../../sos/synthetic_queue_widgets.dart';
 
 const _paths = ['/welcome', '/contacts', '/alerts', '/profile'];
 const _ink = Color(0xFF123B38);
@@ -166,6 +167,7 @@ class DashboardHome extends ConsumerWidget {
                 const LocationCard(),
                 const SizedBox(height: 20),
                 const MonitoringCard(),
+                const SyntheticQueuePanel(),
                 const SizedBox(height: 28),
                 Text(
                   'Your safety network',

@@ -8,7 +8,7 @@ import {
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
-  projectId: 'demo-safeguard-rules',
+  projectId: 'demo-safeguard-phase9',
   firestore: { rules: await readFile('../../firebase/firestore.rules', 'utf8') },
 });
 try {
@@ -20,6 +20,20 @@ try {
     });
     await setDoc(doc(context.firestore(), 'users/alice/contactCreateRequests/hash'), {
       contactId: 'contact1',
+    });
+    await setDoc(doc(context.firestore(), 'incidents/synthetic-incident'), {
+      ownerUid: 'alice',
+      testOnly: true,
+    });
+    await setDoc(doc(context.firestore(), 'notificationJobs/synthetic-incident'), {
+      ownerUid: 'alice',
+      adapter: 'mock',
+    });
+    await setDoc(doc(context.firestore(), 'idempotency/synthetic-key'), {
+      ownerUid: 'alice',
+    });
+    await setDoc(doc(context.firestore(), 'syntheticEventIndex/synthetic-event'), {
+      ownerUid: 'alice',
     });
   });
   const alice = env.authenticatedContext('alice').firestore();
@@ -36,6 +50,21 @@ try {
   await assertFails(
     setDoc(doc(alice, 'users/alice/contactEmailIndex/other'), { contactId: 'contact1' }),
   );
+  await assertSucceeds(getDoc(doc(alice, 'incidents/synthetic-incident')));
+  await assertFails(getDoc(doc(bob, 'incidents/synthetic-incident')));
+  await assertFails(getDoc(doc(anonymous, 'incidents/synthetic-incident')));
+  await assertFails(setDoc(doc(alice, 'incidents/forged'), { ownerUid: 'alice' }));
+  await assertFails(updateDoc(doc(alice, 'incidents/synthetic-incident'), { status: 'resolved' }));
+  for (const collection of ['notificationJobs', 'idempotency', 'syntheticEventIndex']) {
+    const key =
+      collection === 'notificationJobs'
+        ? 'synthetic-incident'
+        : collection === 'idempotency'
+          ? 'synthetic-key'
+          : 'synthetic-event';
+    await assertFails(getDoc(doc(alice, collection, key)));
+    await assertFails(setDoc(doc(alice, collection, 'forged'), { ownerUid: 'alice' }));
+  }
   await assertFails(
     setDoc(doc(alice, 'users/alice/contactCreateRequests/other'), { contactId: 'contact1' }),
   );

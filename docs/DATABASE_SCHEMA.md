@@ -150,6 +150,10 @@ The PRD's `deviceTokens` proposal is represented by this more provider-neutral c
 | `incidentId` | string | Canonical created/reconciled incident. |
 | `createdAt`, `expiresAt` | timestamp | Retention pending approval. |
 
+#### Phase 9 emulator-only additions
+
+For synthetic tests only, the isolated demo-project Firestore emulator stores incident, idempotency and mock outbox documents using the same broad collections. A server-only `syntheticEventIndex/{ownerAndEventHash}` binds an owner and client event ID to one incident and key hash. Synthetic incidents carry `testOnly: true`, `detectionType: test`, and available/unavailable location metadata. When requested, the only accepted coordinates are a fixed fixture stored in `incidents/{incidentId}/locations/synthetic-initial`; no physical-device coordinates are accepted. Mock outbox jobs use `adapter: mock` and cannot reach real recipients. The creation transaction writes the incident, key/event mappings and any mock job atomically; resolved-before-acceptance reconciliation writes no initial job. Emulator data is cleaned after tests and no rules are deployed.
+
 ## 3. Queries and indexes
 
 Proposed queries requiring review before Firestore index deployment:

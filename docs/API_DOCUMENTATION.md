@@ -118,6 +118,18 @@ The server transaction creates at most one incident/outbox set for a user/key pa
 
 `testMode=true` is only permitted for approved test identities/environments and must route to mock/allowlisted transports. It must not notify real recipients.
 
+#### Phase 9 synthetic emulator implementation
+
+The separate Phase 9 synthetic API is available only with `SAFEGUARD_SYNTHETIC_ONLY=true`, the `demo-safeguard-phase9` project ID, and loopback Auth and Firestore emulator hosts. It uses no production Firebase credentials or notification transport. Its `POST /alerts` accepts exactly `clientEventId` (UUID v4), `detectionType: "test"`, `activatedAt` (UTC ISO-8601 milliseconds), and `location`. Location is either null or the fixed synthetic fixture with latitude 1, longitude 2, accuracy 25 m, a synthetic capture timestamp, source and precision. Arbitrary coordinates, manual and live detection types, and unknown fields are rejected. Missing location never blocks creation. This test-only contract does not enable the future real `/alerts` implementation.
+
+For controlled iPhone tests only, a separate private-LAN HTTPS proxy exposes `POST /pair` for a one-time code and `POST /session` for a fixed synthetic Auth Emulator identity. Pairing expires after five minutes or five failed attempts; the resulting test session expires after 30 minutes. The proxy restricts the source to the configured iPhone address, requires the test-session header on all subsequent routes, and accepts only the broker-issued emulator token for synthetic alert routes. Auth, Firestore and the synthetic API remain on loopback. These broker endpoints are test infrastructure, not production API contracts. They do not verify direct iOS Firebase Auth SDK emulator compatibility.
+
+### `POST /alerts/reconcile` — synthetic emulator only
+
+With the original `Idempotency-Key`, send `{ "creation": <the immutable original creation object>, "resolve": true }`. If the original request never reached the server, the transaction creates a resolved synthetic incident without an initial mock outbox job. If it already exists and belongs to the caller, the transaction resolves it and cancels a queued mock job. The same key and creation payload return the canonical record; changed content or reuse of the client event ID with another key returns `409`. The endpoint neither sends nor claims delivery of notifications.
+
+The synthetic `GET /alerts/{id}` is owner-only and reports location availability and accuracy, capture time, source, precision and computed freshness without returning coordinates. The synthetic `PATCH /alerts/{id}/status` accepts exactly `{ "status": "resolved" }` and is idempotent. These restricted emulator endpoints do not grant guardian access or enable production dispatch.
+
 ### `GET /alerts`
 
 Returns a cursor-paginated list of incidents the caller owns or is authorized to view. Query options: `status=active|resolved`, `pageSize` (maximum 50), `pageToken`.

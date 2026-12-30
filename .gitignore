@@ -37,6 +37,7 @@ apps/mobile/coverage/
 apps/mobile/.flutter-plugins
 apps/mobile/.flutter-plugins-dependencies
 apps/mobile/android/.gradle/
+apps/mobile/android/build/
 apps/mobile/android/app/.cxx/
 apps/mobile/ios/Flutter/ephemeral/
 apps/mobile/ios/Pods/

@@ -127,6 +127,34 @@ void main() {
     c.dispose();
   });
 
+  test('only eligible synthetic results reach the test queue sink', () async {
+    var calls = 0;
+    final saved = Completer<void>();
+    final controller = VerificationController(
+      feedback: FakeFeedback(),
+      syntheticResultSink: (_) {
+        calls++;
+        return saved.future;
+      },
+    );
+    controller.begin(candidate('safe'));
+    controller.choose(VerificationOutcome.safe);
+    expect(calls, 0);
+    controller.dismiss();
+    controller.begin(candidate('live', MonitoringMode.live));
+    controller.choose(VerificationOutcome.helpRequested);
+    expect(calls, 0);
+    controller.dismiss();
+    controller.begin(candidate('synthetic'));
+    controller.choose(VerificationOutcome.helpRequested);
+    expect(calls, 1);
+    expect(controller.saveStatus, SyntheticSaveStatus.saving);
+    saved.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.saveStatus, SyntheticSaveStatus.saved);
+    controller.dispose();
+  });
+
   testWidgets(
     'verification remains usable on compact screens with large text',
     (tester) async {
