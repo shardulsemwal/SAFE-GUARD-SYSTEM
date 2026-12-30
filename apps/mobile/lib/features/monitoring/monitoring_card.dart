@@ -11,7 +11,7 @@ class MonitoringCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.watch(monitoringControllerProvider);
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, controller.location]),
       builder: (context, _) {
         final mode = controller.mode;
         final status = switch (controller.status) {
@@ -84,8 +84,16 @@ class MonitoringCard extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               if (!controller.active) ...[
+                if (controller.location.tracking)
+                  const Text(
+                    'Stop location tracking before starting live monitoring.',
+                  ),
                 FilledButton(
-                  onPressed: controller.startLive,
+                  onPressed:
+                      controller.location.tracking ||
+                          controller.location.stopping
+                      ? null
+                      : controller.startLive,
                   child: const Text('Start monitoring'),
                 ),
                 if (kDebugMode)

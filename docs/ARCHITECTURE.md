@@ -190,6 +190,14 @@ The journal stores a local `manual:` source prefix to distinguish these requests
 
 After pairing, relaunch or foreground return, the harness recovers offline. Choose **Go online** to enable the existing retry driver and reconciliation. Test server acceptance and resolution are displayed separately. Neither proves provider delivery. Phase 9 replay controls are disabled while a manual test is outstanding.
 
+### Phase 14A foreground location
+
+The standard Home route keeps the shared Riverpod controllers alive while cards scroll. A user may check once or explicitly start a local update session. Live monitoring blocks tracking even while it is checking GPS access. Tracking also blocks starting live monitoring. Neither action takes over another session. Monitoring retains its own optional speed checks. The separate Phase 9/10 dashboard has no live location card.
+
+The existing geolocator gateway supplies native timestamps. The controller accepts the first valid fix and samples newer measurements against a configurable ten-second target. This is a display policy, not a promised native rate. A first-fix timeout ends tracking after ten seconds. A fix becomes stale at two minutes without a newer measurement. Permission and service checks run during tracking. Stop, interruption, backgrounding, sign-out and disposal invalidate pending work and discard the fix. A permission dialog can temporarily interrupt startup. Returning from the background requires an explicit restart.
+
+Only a current in-memory fix is retained. The card displays time, age, precision and estimated accuracy. There is no coordinate history, network submission, location logging, guardian access or SOS attachment. The iPhone test entry point in `tool/foreground_location_device.dart` overrides the session provider only in its own debug scope, outside the normal entry point and router.
+
 ## 9. Deviations and pending approval
 
 No PRD requirement is changed by this document. The following implementation choices narrow optional P0 scope and require owner confirmation before implementation:

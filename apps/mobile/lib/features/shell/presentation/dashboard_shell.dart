@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../location/location_card.dart';
 import '../../monitoring/monitoring_card.dart';
+import '../../monitoring/monitoring_controller.dart';
 import '../../sos/synthetic_queue_widgets.dart';
 
 const _paths = ['/welcome', '/contacts', '/alerts', '/profile'];
@@ -65,6 +66,9 @@ class DashboardHome extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final testPanel = _testPanel;
     if (testPanel != null && !kDebugMode) return const SizedBox.shrink();
+    // Keep the controllers alive while their cards scroll out of view. The
+    // monitoring controller also watches the shared location controller.
+    if (testPanel == null) ref.watch(monitoringControllerProvider);
     final rawName = testPanel != null
         ? null
         : ref.watch(authSessionProvider).value?.name?.trim();

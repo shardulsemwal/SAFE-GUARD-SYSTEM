@@ -8,6 +8,7 @@ class LocationCard extends ConsumerWidget {
 
   String _message(LocationViewStatus status) => switch (status) {
     LocationViewStatus.idle => 'Location not checked',
+    LocationViewStatus.stopped => 'Tracking stopped',
     LocationViewStatus.checking => 'Checking location…',
     LocationViewStatus.fresh => 'Location available',
     LocationViewStatus.stale => 'Location is stale',
@@ -23,16 +24,18 @@ class LocationCard extends ConsumerWidget {
   String _time(DateTime value) {
     final local = value.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
+    return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
   }
 
   String _age(DateTime value) {
     final age = DateTime.now().toUtc().difference(value.toUtc());
     if (age.isNegative) return 'Age unavailable';
-    if (age.inMinutes < 1) return 'Less than a minute old';
-    if (age.inHours < 1) return '${age.inMinutes} minutes old';
-    if (age.inDays < 1) return '${age.inHours} hours old';
-    return '${age.inDays} days old';
+    String unit(int value, String name) =>
+        '$value $name${value == 1 ? '' : 's'} old';
+    if (age.inMinutes < 1) return unit(age.inSeconds, 'second');
+    if (age.inHours < 1) return unit(age.inMinutes, 'minute');
+    if (age.inDays < 1) return unit(age.inHours, 'hour');
+    return unit(age.inDays, 'day');
   }
 
   @override
@@ -43,6 +46,10 @@ class LocationCard extends ConsumerWidget {
       builder: (context, _) {
         final state = controller.state;
         final fix = state.fix;
+        final tracking = controller.tracking;
+        final checking = state.status == LocationViewStatus.checking;
+        final busy =
+            checking || controller.stopping || controller.monitoringOwnsGps;
         final precision = switch (fix?.precision) {
           LocationPrecision.approximate => 'Approximate location access',
           LocationPrecision.precise => 'Precise location access',
@@ -82,6 +89,10 @@ class LocationCard extends ConsumerWidget {
                 child: Text(
                   controller.monitoringOwnsGps
                       ? 'Location is in use by monitoring'
+                      : tracking && checking
+                      ? 'Waiting for location…'
+                      : tracking && state.status == LocationViewStatus.fresh
+                      ? 'Foreground tracking active'
                       : _message(state.status),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
@@ -95,39 +106,57 @@ class LocationCard extends ConsumerWidget {
                       : 'Estimated accuracy: ${fix.accuracyMeters!.round()} m',
                 ),
                 Text('Captured: ${_time(fix.capturedAt)}'),
+                if (tracking) Text(_age(fix.capturedAt)),
                 if (state.status == LocationViewStatus.lastKnown)
                   Text(
                     '${_age(fix.capturedAt)} · This is not a current location.',
                   ),
-              ] else if (state.status == LocationViewStatus.idle) ...[
-                const SizedBox(height: 6),
-                const Text(
-                  'Check your location while using the app. It is not shared.',
-                ),
               ],
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed:
-                    state.status == LocationViewStatus.checking ||
-                        controller.monitoringOwnsGps
-                    ? null
-                    : controller.check,
-                icon: state.status == LocationViewStatus.checking
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.my_location),
-                label: Text(
-                  state.status == LocationViewStatus.idle
-                      ? 'Check location'
-                      : state.status == LocationViewStatus.checking
-                      ? 'Checking…'
-                      : 'Check again',
+              const SizedBox(height: 6),
+              const Text('On this device only. Your location is not shared.'),
+              if (controller.monitoringActive)
+                const Text(
+                  'Stop live monitoring before starting location tracking.',
+                )
+              else if (tracking)
+                const Text(
+                  'Leaving Home or locking your phone stops tracking.',
                 ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: tracking
+                    ? controller.stopTracking
+                    : busy || controller.monitoringActive
+                    ? null
+                    : controller.startTracking,
+                icon: Icon(
+                  tracking
+                      ? Icons.stop_circle_outlined
+                      : Icons.play_arrow_rounded,
+                ),
+                label: Text(tracking ? 'Stop tracking' : 'Start tracking'),
               ),
+              if (!tracking)
+                OutlinedButton.icon(
+                  onPressed: busy ? null : controller.check,
+                  icon: checking
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location),
+                  label: Text(
+                    state.status == LocationViewStatus.idle ||
+                            state.status == LocationViewStatus.stopped
+                        ? 'Check location'
+                        : checking
+                        ? 'Checking…'
+                        : 'Check again',
+                  ),
+                ),
               if (state.status == LocationViewStatus.servicesDisabled ||
+                  state.status == LocationViewStatus.denied ||
                   state.status == LocationViewStatus.deniedOrRestricted)
                 TextButton(
                   onPressed: () => controller.openSettings(

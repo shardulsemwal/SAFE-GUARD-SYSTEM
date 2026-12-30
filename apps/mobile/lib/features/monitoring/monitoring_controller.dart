@@ -136,6 +136,8 @@ class MonitoringController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> startLive() async {
     if (active ||
+        location.tracking ||
+        location.stopping ||
         _disposed ||
         (WidgetsBinding.instance.lifecycleState != null &&
             WidgetsBinding.instance.lifecycleState !=
@@ -145,6 +147,7 @@ class MonitoringController extends ChangeNotifier with WidgetsBindingObserver {
     final generation = ++_generation;
     mode = MonitoringMode.live;
     status = MonitoringStatus.starting;
+    location.setMonitoringActive(true);
     _engine = DetectionEngine(config);
     _clock = Stopwatch()..start();
     _notify();
@@ -308,6 +311,7 @@ class MonitoringController extends ChangeNotifier with WidgetsBindingObserver {
 
   void stop() {
     _generation++;
+    if (mode == MonitoringMode.live) location.setMonitoringActive(false);
     _accel?.cancel();
     _gyro?.cancel();
     final gps = _gps;

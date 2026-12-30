@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:safeguard/features/auth/data/auth_repository.dart';
 import 'package:safeguard/features/location/location_card.dart';
 import 'package:safeguard/features/location/location_controller.dart';
+import 'package:safeguard/features/shell/presentation/dashboard_shell.dart';
 
 final now = DateTime.utc(2026, 1, 1, 12);
 Position sample({
@@ -69,6 +70,14 @@ class FakeGateway implements LocationGateway {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // Broadcast subscriptions can return a pre-completed Future from the real
+  // zone. Let its cancellation callbacks run before advancing the fake clock.
+  Future<void> drainCancellation(WidgetTester tester) async {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+
   LocationController controller(
     FakeGateway fake, {
     Duration timeout = const Duration(seconds: 10),
@@ -267,6 +276,270 @@ void main() {
     c.dispose();
     await stream.close();
   });
+
+  testWidgets(
+    'tracking samples by native time, expires without new data and recovers',
+    (tester) async {
+      var clock = now;
+      final updates = StreamController<Position>.broadcast(sync: true);
+      final fake = FakeGateway()
+        ..accuracyStatus = LocationAccuracyStatus.reduced
+        ..stream = () => updates.stream;
+      final c = LocationController(
+        fake,
+        now: () => clock,
+        updateTarget: const Duration(seconds: 3),
+        freshness: const Duration(seconds: 8),
+      )..didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await c.startTracking();
+      await c.startTracking();
+      await c.check();
+      expect(fake.positionCalls, 1);
+      expect(c.claimForMonitoring(), isFalse);
+      updates.add(sample(timestamp: now.add(const Duration(seconds: 1))));
+      updates.add(sample(lat: double.nan));
+      expect(c.state.fix, isNull);
+      updates.add(sample());
+      expect(c.state.fix!.precision, LocationPrecision.approximate);
+      expect(c.state.fix!.accuracyMeters, 25);
+      clock = now.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 3));
+      updates.add(sample(timestamp: now.add(const Duration(seconds: 2))));
+      expect(c.state.fix!.capturedAt, now);
+      updates.add(sample(timestamp: clock, hasAccuracy: false));
+      updates.add(sample());
+      expect(c.state.fix!.capturedAt, clock);
+      expect(c.state.fix!.accuracyMeters, isNull);
+      clock = clock.add(const Duration(seconds: 8));
+      await tester.pump(const Duration(seconds: 8));
+      expect(c.state.status, LocationViewStatus.stale);
+      updates.add(sample(timestamp: clock));
+      expect(c.state.status, LocationViewStatus.fresh);
+      c.stopTracking();
+      await drainCancellation(tester);
+      expect(c.state.fix, isNull);
+      expect(updates.hasListener, isFalse);
+      expect(c.claimForMonitoring(), isTrue);
+      c.releaseFromMonitoring();
+      c.dispose();
+      addTearDown(updates.close);
+    },
+  );
+
+  testWidgets(
+    'no fixes, stream failure, revocation and disabled services stop tracking',
+    (tester) async {
+      final updates = StreamController<Position>.broadcast(sync: true);
+      final fake = FakeGateway()..stream = () => updates.stream;
+      final c = controller(fake);
+      await c.startTracking();
+      await tester.pump(locationTimeout);
+      await drainCancellation(tester);
+      expect(c.state.status, LocationViewStatus.timedOut);
+      expect(updates.hasListener, isFalse);
+      expect(fake.lastCalls, 0);
+      await c.startTracking();
+      updates.add(sample());
+      updates.addError(StateError('unavailable'));
+      await drainCancellation(tester);
+      expect(c.tracking, isFalse);
+      expect(c.state.status, LocationViewStatus.unavailable);
+      expect(c.state.fix, isNull);
+      await c.startTracking();
+      updates.add(sample());
+      fake.permission = LocationPermission.deniedForever;
+      await tester.pump(locationUpdateTarget);
+      await drainCancellation(tester);
+      expect(c.state.status, LocationViewStatus.deniedOrRestricted);
+      expect(c.tracking, isFalse);
+      expect(c.state.fix, isNull);
+      expect(fake.requests, 0);
+      fake.permission = LocationPermission.whileInUse;
+      await c.startTracking();
+      updates.add(sample());
+      fake.enabled = false;
+      await tester.pump(locationUpdateTarget);
+      await drainCancellation(tester);
+      expect(c.state.status, LocationViewStatus.servicesDisabled);
+      expect(updates.hasListener, isFalse);
+      expect(c.state.fix, isNull);
+      await c.startTracking();
+      expect(c.tracking, isFalse);
+      expect(fake.positionCalls, 4);
+      c.dispose();
+      addTearDown(updates.close);
+    },
+  );
+
+  testWidgets(
+    'only an inactive permission dialog may continue tracking on resume',
+    (tester) async {
+      final updates = StreamController<Position>.broadcast(sync: true);
+      final fake = FakeGateway()
+        ..permission = LocationPermission.denied
+        ..prompt = Completer<LocationPermission>()
+        ..stream = () => updates.stream;
+      final c = controller(fake);
+      final start = c.startTracking();
+      await tester.pump();
+      c.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      fake.prompt!.complete(LocationPermission.whileInUse);
+      await tester.pump();
+      expect(updates.hasListener, isFalse);
+      c.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await start;
+      expect(updates.hasListener, isTrue);
+      updates.add(sample());
+      c.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      c.didChangeAppLifecycleState(AppLifecycleState.paused);
+      c.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await drainCancellation(tester);
+      expect(updates.hasListener, isFalse);
+      expect(c.state.status, LocationViewStatus.stopped);
+      expect(c.state.fix, isNull);
+      fake.permission = LocationPermission.denied;
+      fake.prompt = Completer<LocationPermission>();
+      final interrupted = c.startTracking();
+      await tester.pump();
+      c.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      fake.prompt!.complete(LocationPermission.whileInUse);
+      c.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await interrupted;
+      expect(fake.positionCalls, 1);
+      expect(c.tracking, isFalse);
+      fake.permission = LocationPermission.denied;
+      fake.prompt = null;
+      fake.requested = LocationPermission.denied;
+      await c.startTracking();
+      expect(c.state.status, LocationViewStatus.denied);
+      expect(c.tracking, isFalse);
+      expect(updates.hasListener, isFalse);
+      c.dispose();
+      addTearDown(updates.close);
+    },
+  );
+
+  test('stop drains the native listener before restart and disposal clears the fix', () async {
+    final drained = Completer<void>();
+    final first = StreamController<Position>(onCancel: () => drained.future);
+    final next = StreamController<Position>.broadcast(sync: true);
+    final fake = FakeGateway()..stream = () => first.stream;
+    final c = controller(fake);
+    await c.startTracking();
+    first.add(sample());
+    c.stopTracking();
+    fake.stream = () => next.stream;
+    await c.startTracking();
+    await c.check();
+    expect(c.claimForMonitoring(), isFalse);
+    expect(fake.positionCalls, 1);
+    drained.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(c.state.fix, isNull);
+    await c.startTracking();
+    next.add(sample());
+    expect(c.state.fix, isNotNull);
+    c.dispose();
+    expect(c.state.fix, isNull);
+    expect(next.hasListener, isFalse);
+    await first.close();
+    await next.close();
+  });
+
+  testWidgets(
+    'Start and Stop are explicit, sign-out clears active tracking and never shows coordinates',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final updates = StreamController<Position>.broadcast(sync: true);
+      final fake = FakeGateway()..stream = () => updates.stream;
+      final sessions = StreamController<AuthSession?>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            locationGatewayProvider.overrideWithValue(fake),
+            authSessionProvider.overrideWith((ref) => sessions.stream),
+          ],
+          child: const MaterialApp(home: Scaffold(body: LocationCard())),
+        ),
+      );
+      sessions.add(const AuthSession(email: '', verified: true));
+      await tester.pump();
+      expect(fake.positionCalls, 0);
+      await tester.tap(find.text('Start tracking'));
+      await tester.pump();
+      updates.add(sample(lat: 12.345678, timestamp: DateTime.now().toUtc()));
+      await tester.pump();
+      expect(find.text('Foreground tracking active'), findsOneWidget);
+      expect(find.textContaining('12.345678'), findsNothing);
+      expect(find.textContaining('Captured:'), findsOneWidget);
+      await tester.tap(find.text('Stop tracking'));
+      await drainCancellation(tester);
+      expect(find.text('Tracking stopped'), findsOneWidget);
+      expect(updates.hasListener, isFalse);
+      await tester.tap(find.text('Start tracking'));
+      await tester.pump();
+      updates.add(sample(timestamp: DateTime.now().toUtc()));
+      expect(updates.hasListener, isTrue);
+      sessions.add(null);
+      await tester.pump();
+      expect(find.textContaining('Captured:'), findsNothing);
+      expect(updates.hasListener, isFalse);
+      expect(find.text('Check location'), findsOneWidget);
+      addTearDown(updates.close);
+      addTearDown(sessions.close);
+    },
+  );
+  testWidgets('scrolling Home keeps the session but leaving Home cancels it', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final updates = StreamController<Position>.broadcast(sync: true);
+    addTearDown(updates.close);
+    final fake = FakeGateway()..stream = () => updates.stream;
+    final home = ValueNotifier(true);
+    addTearDown(home.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          locationGatewayProvider.overrideWithValue(fake),
+          authSessionProvider.overrideWith(
+            (ref) => Stream.value(const AuthSession(email: '', verified: true)),
+          ),
+        ],
+        child: MaterialApp(
+          home: ValueListenableBuilder<bool>(
+            valueListenable: home,
+            builder: (_, visible, _) =>
+                visible ? const DashboardHome() : const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Start tracking'), 180);
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Start tracking')),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start tracking').hitTestable());
+    await tester.pumpAndSettle();
+    expect(updates.hasListener, isTrue);
+    await tester.scrollUntilVisible(find.text('Start monitoring'), 180);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Start monitoring'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(updates.hasListener, isTrue);
+    home.value = false;
+    await tester.pumpAndSettle();
+    expect(updates.hasListener, isFalse);
+  });
+
   testWidgets('card requires a tap and sign-out clears the result', (
     tester,
   ) async {

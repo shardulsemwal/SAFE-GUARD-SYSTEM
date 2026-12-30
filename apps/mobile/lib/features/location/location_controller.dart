@@ -10,9 +10,11 @@ import '../auth/data/auth_repository.dart';
 
 const locationTimeout = Duration(seconds: 10);
 const locationFreshness = Duration(minutes: 2);
+const locationUpdateTarget = Duration(seconds: 10);
 
 enum LocationViewStatus {
   idle,
+  stopped,
   checking,
   fresh,
   stale,
@@ -129,21 +131,44 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
     this.gateway, {
     this.timeout = locationTimeout,
     this.freshness = locationFreshness,
+    this.updateTarget = locationUpdateTarget,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
+    if (updateTarget <= Duration.zero) {
+      throw ArgumentError.value(updateTarget, 'updateTarget');
+    }
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
   }
   final LocationGateway gateway;
-  final Duration timeout, freshness;
+  final Duration timeout, freshness, updateTarget;
   final DateTime Function() _now;
   LocationViewState state = const LocationViewState(LocationViewStatus.idle);
   bool _foreground = true, _disposed = false, _busy = false;
+  bool _tracking = false, _monitoringActive = false;
+  bool get tracking => _tracking;
+  bool get monitoringActive => _monitoringActive;
+  bool get stopping => _cancelling != null;
+  // Reserve before monitoring checks access, even if speed is unavailable.
+  // Opening a location prompt during live monitoring would interrupt it.
+  void setMonitoringActive(bool active) {
+    if (_disposed || _monitoringActive == active) return;
+    _monitoringActive = active;
+    notifyListeners();
+  }
+
   bool _monitoringOwnsGps = false;
   bool get monitoringOwnsGps => _monitoringOwnsGps;
   bool claimForMonitoring() {
-    if (_disposed || _busy || _monitoringOwnsGps || !_foreground) return false;
+    if (_disposed ||
+        _busy ||
+        _tracking ||
+        stopping ||
+        _monitoringOwnsGps ||
+        !_foreground) {
+      return false;
+    }
     clear();
     _monitoringOwnsGps = true;
     notifyListeners();
@@ -161,14 +186,15 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
   Completer<void>? _resumed;
   Completer<Position>? _position;
   StreamSubscription<Position>? _subscription;
-  Timer? _staleTimer;
+  Future<void>? _cancelling;
+  Timer? _staleTimer, _firstFixTimer, _watchdog;
 
   bool _valid(int generation) => !_disposed && generation == _generation;
   void _publish(LocationViewStatus status, [LocationFix? fix]) {
-    if (_disposed) return;
     _staleTimer?.cancel();
+    _staleTimer = null;
     state = LocationViewState(status, fix);
-    notifyListeners();
+    if (_disposed) return;
     if (status == LocationViewStatus.fresh && fix != null) {
       final remaining = fix.capturedAt
           .add(freshness)
@@ -182,6 +208,7 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
         }
       });
     }
+    notifyListeners();
   }
 
   bool _allowed(LocationPermission p) =>
@@ -201,7 +228,15 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
       _foreground = false;
       // Permission dialogs can temporarily move the app out of the foreground.
       // Keep only the pending permission request and wait for resume before acquiring.
-      if (_phase != _Phase.permission) clear();
+      if (_phase == _Phase.permission &&
+          (!_tracking || state == AppLifecycleState.inactive)) {
+        return;
+      }
+      if (_tracking) {
+        stopTracking();
+      } else if (this.state.status != LocationViewStatus.stopped) {
+        clear();
+      }
     }
   }
 
@@ -213,10 +248,22 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
     return _valid(generation) && _foreground;
   }
 
-  void clear() {
+  void stopTracking() {
+    if (_tracking) _end(LocationViewStatus.stopped);
+  }
+
+  void clear() => _end(LocationViewStatus.idle);
+
+  void _end(LocationViewStatus status) {
     _generation++;
+    _tracking = false;
     _busy = false;
     _phase = _Phase.idle;
+    _firstFixTimer?.cancel();
+    _firstFixTimer = null;
+    _watchdog?.cancel();
+    _watchdog = null;
+    unawaited(_cancelStream());
     final position = _position;
     if (position != null && !position.isCompleted) {
       position.completeError(_Cancelled());
@@ -224,7 +271,23 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
     final waiter = _resumed;
     _resumed = null;
     if (waiter != null && !waiter.isCompleted) waiter.complete();
-    _publish(LocationViewStatus.idle);
+    _publish(status);
+  }
+
+  // The native EventChannel is shared with one-shot GPS and speed monitoring.
+  // Never allow a new owner before cancellation has completed.
+  Future<void> _cancelStream() {
+    final sub = _subscription;
+    if (sub == null) return _cancelling ?? Future.value();
+    _subscription = null;
+    return _cancelling = Future<void>.sync(sub.cancel)
+        .catchError((Object _) {
+          if (!_disposed) _publish(LocationViewStatus.unavailable);
+        })
+        .whenComplete(() {
+          _cancelling = null;
+          if (!_disposed) notifyListeners();
+        });
   }
 
   Future<Position> _oneFix() async {
@@ -248,8 +311,7 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
       return await completer.future.timeout(timeout);
     } finally {
       if (identical(_position, completer)) _position = null;
-      if (identical(_subscription, sub)) _subscription = null;
-      await sub.cancel();
+      if (identical(_subscription, sub)) await _cancelStream();
     }
   }
 
@@ -263,7 +325,8 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
         p.longitude > 180 ||
         p.longitude < -180 ||
         (p.hasAccuracy && (!p.accuracy.isFinite || p.accuracy < 0)) ||
-        captured.isAfter(now.add(const Duration(seconds: 30)))) {
+        captured.millisecondsSinceEpoch <= 0 ||
+        captured.isAfter(now)) {
       return null;
     }
     return LocationFix(
@@ -275,10 +338,22 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  Future<void> check() async {
-    if (_busy || _disposed || !_foreground || _monitoringOwnsGps) return;
+  Future<void> check() => _start(continuous: false);
+  Future<void> startTracking() => _start(continuous: true);
+
+  Future<void> _start({required bool continuous}) async {
+    if (_busy ||
+        _tracking ||
+        stopping ||
+        _disposed ||
+        !_foreground ||
+        _monitoringOwnsGps ||
+        (continuous && _monitoringActive)) {
+      return;
+    }
     final generation = ++_generation;
     _busy = true;
+    _tracking = continuous;
     _phase = _Phase.checking;
     _publish(LocationViewStatus.checking);
     try {
@@ -331,6 +406,10 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
         return;
       }
       _phase = _Phase.acquiring;
+      if (continuous) {
+        _listenForUpdates(generation, precision);
+        return;
+      }
       try {
         final position = await _oneFix();
         if (!_valid(generation) || !_foreground) return;
@@ -338,7 +417,9 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
         if (fix == null) throw StateError('Invalid location');
         final age = _now().toUtc().difference(fix.capturedAt);
         _publish(
-          age > freshness ? LocationViewStatus.stale : LocationViewStatus.fresh,
+          age >= freshness
+              ? LocationViewStatus.stale
+              : LocationViewStatus.fresh,
           fix,
         );
       } catch (error) {
@@ -379,9 +460,78 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       if (_valid(generation)) {
         _busy = false;
-        _phase = _Phase.idle;
+        if (continuous && _subscription == null) {
+          _end(state.status);
+        } else if (!continuous) {
+          _phase = _Phase.idle;
+        }
       }
     }
+  }
+
+  void _listenForUpdates(int generation, LocationPrecision precision) {
+    var checkingAccess = false;
+    Future<void> checkAccess({bool failed = false}) async {
+      if (!_valid(generation)) return;
+      if (failed) {
+        // Drop the fix and stop collecting before diagnosing a stream failure.
+        _end(LocationViewStatus.unavailable);
+      } else if (checkingAccess) {
+        return;
+      }
+      final current = _generation;
+      checkingAccess = true;
+      try {
+        final enabled = await gateway.servicesEnabled();
+        if (!_valid(current)) return;
+        if (!enabled) {
+          _end(LocationViewStatus.servicesDisabled);
+          return;
+        }
+        final permission = await gateway.checkPermission();
+        if (!_valid(current)) return;
+        if (!_allowed(permission)) {
+          _end(LocationViewStatus.deniedOrRestricted);
+        } else if (!failed) {
+          notifyListeners(); // Refresh the displayed age even without new fixes.
+        }
+      } catch (_) {
+        if (_valid(current)) _end(LocationViewStatus.unavailable);
+      } finally {
+        checkingAccess = false;
+      }
+    }
+
+    _firstFixTimer = Timer(timeout, () {
+      if (_valid(generation)) _end(LocationViewStatus.timedOut);
+    });
+    _watchdog = Timer.periodic(updateTarget, (_) => unawaited(checkAccess()));
+    _subscription = gateway.positions().listen(
+      (position) {
+        if (!_valid(generation) || !_foreground) return;
+        final fix = _fix(position, precision);
+        if (fix == null) return;
+        final previous = state.fix;
+        final stale = _now().toUtc().difference(fix.capturedAt) >= freshness;
+        if (previous != null) {
+          // Sampling is best effort. Never replay a fix or stamp it as newer.
+          final delta = fix.capturedAt.difference(previous.capturedAt);
+          if (delta <= Duration.zero) return;
+          if (delta < updateTarget &&
+              !(state.status == LocationViewStatus.stale && !stale)) {
+            return;
+          }
+        }
+        _firstFixTimer?.cancel();
+        _firstFixTimer = null;
+        _publish(
+          stale ? LocationViewStatus.stale : LocationViewStatus.fresh,
+          fix,
+        );
+      },
+      onError: (Object _) => unawaited(checkAccess(failed: true)),
+      onDone: () => unawaited(checkAccess(failed: true)),
+    );
   }
 
   Future<void> openSettings({required bool services}) async {
@@ -400,8 +550,6 @@ class LocationController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     clear();
-    _staleTimer?.cancel();
-    _subscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -415,7 +563,9 @@ final locationControllerProvider = Provider.autoDispose<LocationController>((
 ) {
   final controller = LocationController(ref.watch(locationGatewayProvider));
   ref.listen(authSessionProvider, (_, next) {
-    if (next.hasValue && next.value == null) controller.clear();
+    if (next.hasError || (next.hasValue && next.value?.verified != true)) {
+      controller.clear();
+    }
   });
   ref.onDispose(controller.dispose);
   return controller;

@@ -220,6 +220,53 @@ void main() {
     },
   );
 
+  test('live monitoring and tracking cannot displace each other', () async {
+    final motion = FakeMotion();
+    final gps = FakeGps();
+    final location = LocationController(gps);
+    final controller = MonitoringController(location, motion: motion);
+    final starting = controller.startLive();
+    await location.startTracking();
+    await starting;
+    expect(controller.active, isTrue);
+    expect(location.monitoringOwnsGps, isTrue);
+    expect(location.tracking, isFalse);
+    await location.startTracking();
+    expect(gps.updates.hasListener, isTrue);
+    expect(motion.accelerometer.hasListener, isTrue);
+    expect(motion.gyroscope.hasListener, isTrue);
+    controller.stop();
+    await Future<void>.delayed(Duration.zero);
+    await location.startTracking();
+    expect(location.tracking, isTrue);
+    await controller.startLive();
+    expect(controller.active, isFalse);
+    expect(gps.updates.hasListener, isTrue);
+    controller.dispose();
+    location.dispose();
+    await motion.close();
+    await gps.updates.close();
+  });
+
+  test(
+    'monitoring without GPS still prevents a tracking permission prompt',
+    () async {
+      final motion = FakeMotion();
+      final gateway = NoLocation();
+      final location = LocationController(gateway);
+      final controller = MonitoringController(location, motion: motion);
+      await controller.startLive();
+      expect(location.monitoringOwnsGps, isFalse);
+      await location.startTracking();
+      expect(gateway.checks, 1);
+      expect(controller.active, isTrue);
+      controller.dispose();
+      expect(location.monitoringActive, isFalse);
+      location.dispose();
+      await motion.close();
+    },
+  );
+
   test('stopping synthetic replay cancels its pending candidate', () async {
     final motion = FakeMotion();
     final location = LocationController(NoLocation());

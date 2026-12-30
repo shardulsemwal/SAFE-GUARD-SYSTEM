@@ -8,7 +8,7 @@ The plan preserves the PRD. Where it narrows optional P0 behavior—local backen
 
 ## 2. Phase roadmap
 
-**Checkpoint on 2026-12-30** — Phase 2 is partial. Phases 7–10 produced foreground and synthetic prototypes ahead of Phase 3. Phase 10 passed the combined iPhone walkthrough and awaits checkpoint approval. Real manual SOS, consent, delivery and guardian workflows remain open. See the [PRD history](PRD.md#27-development-progress-and-change-history) and [handover status](PROJECT_HANDOVER.md#phase-status) before scheduling work. The table describes scope and exit criteria.
+**Status on 2026-12-31** — Phase 2 is partial. Phases 7–10 produced foreground and synthetic prototypes ahead of Phase 3. Phase 10 was pushed at `9755e9c`. The owner advanced Phase 14A to use the limited Mac and iPhone window. Real manual SOS, consent, delivery and guardian workflows remain open. See the [PRD history](PRD.md#27-development-progress-and-change-history) and [handover status](PROJECT_HANDOVER.md#phase-status) before scheduling work. The table describes scope and exit criteria.
 
 | Phase | Scope | Exit evidence | Owner approval needed |
 |---|---|---|---|
@@ -22,7 +22,8 @@ The plan preserves the PRD. Where it narrows optional P0 behavior—local backen
 | 7. Detection prototype (before Phase 3) | User-started foreground sensors, GPS speed when available, replay fixtures and safe simulation; no SOS | Sensor, lifecycle, synthetic replay and duplicate suppression tests; no dangerous testing | Owner approved prototype; detection accuracy remains unvalidated |
 | 8. Verification prototype (before Phase 3) | Foreground full-screen verification, configurable countdown, local outcomes and best-effort sound/haptics; no SOS or notification delivery | Boundary, interruption, duplicate, routing and synthetic device tests | Owner approved prototype; deployment countdown and actual SOS integration require later approval |
 | 9. Synthetic SOS engine and queue (before Phase 3) | Encrypted local journal, emulator-only authenticated API, idempotency, reconciliation and mock outbox; no real dispatch | Emulator, recovery, ownership and synthetic-device tests | Owner approved broker-based physical iPhone testing; direct iOS Auth SDK emulator compatibility remains unverified |
-| 10. Manual TEST SOS and offline resilience | Isolated dashboard confirmation, durable queue, recovery, delayed resolution, retry, permission/network failure states | Flutter and emulator regressions plus combined Phase 9 guard and Phase 10 physical checks | Synthetic work approved. Real retry/reminder policy, trust changes and Phase 10 Git checkpoint require separate approvals. |
+| 10. Manual TEST SOS and offline resilience | Isolated dashboard confirmation, durable queue, recovery, delayed resolution, retry, permission/network failure states | Flutter and emulator regressions plus combined Phase 9 guard and Phase 10 physical checks | Synthetic checkpoint approved and pushed. Real retry/reminder policy and trust changes require separate approvals. |
+| 14A. Foreground location foundation | Local updates from Home, GPS ownership, freshness and lifecycle cleanup | Flutter tests and isolated iPhone walkthrough passed | Feature branch checkpoint approved. Any sharing requires separate approval. |
 | 11. Hardening and MVP review | Security, privacy, performance/battery observations, documentation, demo rehearsal | PRD acceptance evidence and known limitations | Release/public-use decision |
 
 P1 work—phone OTP, APNs/iOS remote push, automatic Android SMS, gateway SMS, supported background experiments, and ML—starts only after P0 passes review and each relevant cost/policy/permission gate is approved.
@@ -68,6 +69,10 @@ Phase 9 physical iPhone evidence: using a separate debug-only test app and demo 
 - After resolving the extra fixture offline and reconnecting, all five cards were resolved. Two were historical. The fresh emulator had three resolved incidents, three idempotency records, three event indexes, one cancelled mock job and no location documents. The owner forgot the pairing and the temporary test stack was stopped.
 
 The outage used working Wi-Fi and a stopped API. This run did not measure retry timing, recovery before retry exhaustion, direct iOS Auth SDK emulator compatibility or real delivery. See the [PRD history](PRD.md#27-development-progress-and-change-history).
+
+**Phase 14A, 30–31 December 2026.** Formatting, analysis and 89 Flutter tests passed. Synthetic readings cover stale and invalid timestamps, access loss, timeout, delayed cancellation and conflicts with live monitoring. On the isolated iPhone 13 build, the owner confirmed no launch prompt, advancing capture time, estimated accuracy, approximate access, Stop and the one-time check. Denied access and disabled services showed no old reading. Leaving the app, locking the phone and simulated sign-out cleared the fix and required an explicit restart. The ten-second target is configurable. Device timing is not guaranteed. The [handover](PROJECT_HANDOVER.md#evidence-and-limitations) records the temporary native build override. No location sharing or backend contract changes.
+
+The separate Phase 14A regression run passed 17 API tests and the Firestore rules suite on the loopback demo emulators. The iPhone location test communicated with neither emulator.
 
 ## 5. Git collaboration
 
