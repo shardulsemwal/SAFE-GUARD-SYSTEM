@@ -481,6 +481,18 @@ SafeGuard's initial goal is a demonstrable, secure and honest emergency communic
 
 Sections 1–26 describe the intended product. This section records what changed and what was verified. Follow the [continuity protocol](../AGENTS.md#mandatory-documentation-and-project-continuity) and add new dated entries above earlier ones. Use the [handover](PROJECT_HANDOVER.md#start-here) for the current continuation point and the [plan](DEVELOPMENT_PLAN.md#2-phase-roadmap) for phase scope.
 
+### 2026-12-31 — iOS stabilization · Reduced Task 2 · PHYSICAL_CHECKS_PASSED
+
+- **Physical iPhone 13 evidence** — Used the documented wrapper to install and launch the verified, prebuilt Task 1 Debug output without rebuilding. The owner saw a fresh foreground permission prompt, allowed While Using, started tracking and confirmed Stop cleared capture time and accuracy. Home Screen and screen lock each stopped updates, cleared details and required manual restart. With access set to Never, Start showed denied or restricted with no old details.
+- **Cleanup and limits** — Flutter exited cleanly. Removed the temporary app copy and IPA, retaining the signed build. All 17 baseline configuration paths matched. Only the PRD and handover changed. Simulated sign-in, local device location only. No backend, emulators, coordinates recorded or alerts. This incremental build does not establish a clean or Release build. Physical monitoring conflicts remain deferred. Future native checks require a Mac, the wrapper and valid signing. Stop for owner review.
+- **Checkpoint approval** — The owner approved publishing these two documents on the feature branch. Monitoring conflicts retain automated coverage only. No tests were repeated for publication. Verify synchronization before handoff and await approval for further work.
+
+### 2026-12-31 — iOS stabilization · Reduced Task 2 · IN_PROGRESS
+
+- **Objective and first action** — Verify the existing signed iPhone location build from the Task 1 wrapper run at checkpoint `22c957df379972a73489de7909a40740813438e7`. Before launch, check compiled permissions, signature, test identity and isolation. Reuse the existing `tool/foreground_location_device.dart` build where valid.
+- **Scope and pending evidence** — Check foreground permission, Start/Stop, denial, backgrounding and screen lock. The isolated screen has no accident monitoring controls. Defer the physical conflict check and retain the earlier automated evidence. No new harness, production access, location persistence, network services, signing changes or unrelated regression runs. Record only observed outcomes and stop before Git publication.
+- **Preflight passed** — The arm64 response matched the repository flags. The permission object and signed debug library contained When In Use only. Checked Shardul signing, profile, USB phone, test bundle and isolated kernel. No production plist, background location mode or ATS exception. Verified the signed launch copy. The incremental build has the intended behavior in common with the previous temporary override. Runtime checks follow.
+
 ### 2026-12-31 — iOS stabilization · Task 1 · CHECKPOINT_APPROVED
 
 - **Scope and status** — The owner approved the feature branch checkpoint for the foreground wrapper, xcconfig, PRD and handover. The incremental Debug and focused compiler checks below stand. No tests were repeated for publication.

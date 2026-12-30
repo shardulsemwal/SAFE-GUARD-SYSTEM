@@ -2,11 +2,11 @@
 
 ## Start here
 
-**2026-12-31 · iOS stabilization · Task 1 checkpoint approved.** The foreground permission checkpoint follows Phase 14A at `e04973882c6c89722225d6c49d3182de14e83847`. See the [implementation and test record](PRD.md#27-development-progress-and-change-history). No location sharing, guardian access, dispatch or background updates are enabled.
+**2026-12-31 · iOS stabilization · Reduced Task 2 physical checks passed.** The device used the Task 1 build from `22c957df379972a73489de7909a40740813438e7`, following Phase 14A at `e04973882c6c89722225d6c49d3182de14e83847`. Task 2 changed only this handover and the [PRD history](PRD.md#27-development-progress-and-change-history). No sharing, dispatch or background updates are enabled.
 
 1. Read [AGENTS.md](../AGENTS.md), the full [PRD](PRD.md) including its [development history](PRD.md#27-development-progress-and-change-history), and this handover. Review the [plan](DEVELOPMENT_PLAN.md), [architecture](ARCHITECTURE.md), [schema](DATABASE_SCHEMA.md) and [API](API_DOCUMENTATION.md) for the task. The PRD governs product requirements.
 2. Run `git status --short --branch --untracked-files=all` and `git log -2 --format='%H %s'`. Inspect relevant diffs and preserve local work. Verify the remote separately before claiming synchronization.
-3. **Next action** — Verify the receiving checkout includes `fix: make iOS foreground permission configuration reproducible` and both build files. Keep the live-profile helper and signing material off the transfer. Two peer reviews remain required before merge. Await separate owner approval for Task 2, device installation or direct Auth emulator work.
+3. **Next action** — Verify the receiving checkout includes `docs: record physical iOS foreground permission verification` and both Task 1 build files. Keep the live-profile helper and signing material off the transfer. Two peer reviews remain required before merging the configuration. Await separate owner approval for further testing or development.
 
 **Device state** — The installed test app now runs the Phase 14A location screen in the separate Phase 9/10 test bundle. It uses simulated sign-in and has no API or queue controls. It did not read or verify the earlier encrypted history. Phase 10 ended with five resolved cards and the owner forgot the pairing. See [the final counts](#phase-10-and-near-term-priorities) before interpreting that history in a fresh emulator.
 
@@ -221,9 +221,13 @@ sh tool/ios_foreground.sh xcodebuild \
 
 Shell syntax and 12 wrapper checks passed. One incremental Xcode Debug build succeeded. Fresh arm64 permission-handler compilations with both initial macro values passed. Verified the geolocator flags, When In Use selector, absence of Always selectors and signed test app isolation. All 17 baseline paths matched.
 
-**All future iOS builds must use `sh tool/ios_foreground.sh` from `apps/mobile`.** Clean builds, Release builds, end-to-end Flutter builds and physical-device verification of this configuration remain pending. The prior iPhone walkthrough used the temporary override. Windows cannot repeat these native checks.
+**All future iOS builds must use `sh tool/ios_foreground.sh` from `apps/mobile`.** Clean builds, Release builds and end-to-end Flutter builds remain pending. Use a Mac with Xcode and recheck Shardul signing, profile expiry and compiled permissions before future device work. Windows cannot repeat these native checks.
 
 ## Evidence and limitations
+
+**Reduced Task 2, 31 December 2026.** Verified the Task 1 compiler flags, permission object, signed library, test profile and isolated entry point before installing the existing incremental Debug output through the wrapper. No rebuild. On iPhone 13 the owner confirmed a fresh While Using request, working Start/Stop, clearance after Stop and denial without old readings. Backgrounding and screen lock each cleared details and required explicit restart. The Flutter session ended and the temporary launch package was removed. No HTTPS services or emulators were used.
+
+This standalone test used simulated sign-in. It has no accident monitoring controls. Monitoring conflicts retain automated coverage only. Testing them with the signed-in dashboard would require separately approved integration and future Mac and iPhone access.
 
 **Phase 14A, 30–31 December 2026.** Formatting, analysis and all 89 Flutter tests passed. The isolated iPhone 13 app launched with no automatic permission prompt. The owner confirmed advancing capture time, estimated accuracy, approximate access, Stop and the one-time check. Denied access and disabled Location Services showed no prior reading. The Home Screen, screen lock and simulated sign-out cleared the visible fix without automatic restart. Staleness, timeout, delayed stream cleanup and conflicts with live monitoring were tested with fakes. This run did not exercise real authentication, the normal signed-in dashboard or Android hardware. The ten-second target is configurable and depends on available fixes.
 
